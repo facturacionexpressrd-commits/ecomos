@@ -48,7 +48,8 @@ export default async function ActivityPage({
     );
   }
 
-  const since = new Date(Date.now() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const since = new Date();
+  since.setUTCDate(since.getUTCDate() - WINDOW_DAYS);
   const rows = await prisma.auditLog.findMany({
     where: { storeId, createdAt: { gte: since } },
     orderBy: { createdAt: "desc" },
