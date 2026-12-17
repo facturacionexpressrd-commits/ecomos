@@ -35,6 +35,32 @@ describe("appForShop", () => {
   });
 });
 
+describe("second private-app slot (SHOPIFY_ALT2_*)", () => {
+  function stubSecond() {
+    stubApps();
+    vi.stubEnv("SHOPIFY_ALT2_API_KEY", "alt2-key");
+    vi.stubEnv("SHOPIFY_ALT2_API_SECRET", "alt2-secret");
+    vi.stubEnv("SHOPIFY_ALT2_SHOPS", "0c57uv-pt.myshopify.com");
+  }
+  it("routes its shop to its own app without moving the first slot's shops", () => {
+    stubSecond();
+    expect(appForShop("0C57UV-PT.myshopify.com")).toEqual({ apiKey: "alt2-key", apiSecret: "alt2-secret", webhookSecret: "alt2-secret" });
+    expect(appForShop("ffn9tx-ff.myshopify.com").apiKey).toBe("alt-key");
+    expect(appForShop("ecomos-dev-seed.myshopify.com").apiKey).toBe("main-key");
+  });
+  it("an unset slot never borrows the first slot's shop list", () => {
+    stubApps();
+    expect(appForShop("ffn9tx-ff.myshopify.com").apiKey).toBe("alt-key");
+    expect(appForShop("0c57uv-pt.myshopify.com").apiKey).toBe("main-key");
+  });
+  it("accepts webhooks signed by the second slot's app", () => {
+    stubSecond();
+    const body = '{"id":2}';
+    const hmac = createHmac("sha256", "alt2-secret").update(body, "utf8").digest("base64");
+    expect(webhookSecrets().some((s) => verifyWebhookHmac(body, hmac, s))).toBe(true);
+  });
+});
+
 describe("webhook signatures", () => {
   const sign = (body: string, secret: string) => createHmac("sha256", secret).update(body, "utf8").digest("base64");
   const accepted = (body: string, hmac: string) => webhookSecrets().some((s) => verifyWebhookHmac(body, hmac, s));

@@ -48,6 +48,11 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (i) — Several private Shopify apps: `appForShop` / `webhookSecrets` now read SHOPIFY_ALT_* and SHOPIFY_ALT2_* …
+SHOPIFY_ALT9_* (each with _API_KEY, _API_SECRET, _SHOPS); tests in `tests/shopify-apps.test.ts`. The first slot is used
+by another store; 30 Deep Society (0c57uv-pt.myshopify.com) uses SHOPIFY_ALT2_* with the "EcomOS" app in the
+30 Deep Society Dev Dashboard org (app URL ecomos-omega, redirect /api/shopify/callback, legacy install flow).
+
 2026-12-17 (h) — Profit closes without Meta: `src/lib/finance/order-days.ts` (`rollupOrderDays`, called by `runDaily()` for
 every connected store) upserts DailyFinancialMetric for every UTC day with orders in the last 14 days. The Meta rollup
 now uses the same `upsertDailyMetric`, so both paths compute identically; ad spend is still subtracted separately from
