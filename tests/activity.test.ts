@@ -40,4 +40,9 @@ describe("describeActivity", () => {
     });
     expect(line).toMatchObject({ status: "aprobado", text: "Aprobado: creativo" });
   });
+
+  it("el trabajo nocturno con fallas es un error", () => {
+    expect(describeActivity({ action: "nightly.completed", metadata: { storeOk: true, jobFailed: false }, userId: null }).status).toBe("auto");
+    expect(describeActivity({ action: "nightly.completed", metadata: { storeOk: false, jobFailed: true }, userId: null }).status).toBe("error");
+  });
 });
