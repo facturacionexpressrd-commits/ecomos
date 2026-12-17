@@ -48,6 +48,14 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (f) — Morning brief: `/dashboard/brief` (yesterday's sales from orders, 7-day net profit when metric rows
+exist, problems from the last 24 h via `describeActivity`, open exceptions, pending approvals via `ApprovalQueue`).
+`runDaily()` ends with `sendDailyBriefs()` (`src/lib/brief/`): one notification + email per approver per store, skipped
+when the store is quiet. `NotificationService.notify` gained an optional `link` (stored + email button), escapes
+title/message in the email, and only skips a type when its preference column is explicitly false (new type
+`daily_brief`). Known gap: DailyFinancialMetric rows are only written for days with Meta spend (`src/lib/meta/rollup.ts`),
+so stores without Meta show sales but no closed profit. Cron is 06:00 UTC (02:00 RD), so the brief lands ~2 AM.
+
 2026-12-17 (e) — `/dashboard/cerebro` on real state: connections (Shopify via count, never selecting the token; Meta;
 CJ; AI key presence), nightly job health, pending approvals, open fulfillment exceptions, and per-module live/setup/soon
 with a reason (`src/lib/brain.ts`, tested in `tests/brain.test.ts`). `runDaily()` now writes one `nightly.completed`

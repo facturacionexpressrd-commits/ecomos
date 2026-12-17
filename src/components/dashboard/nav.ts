@@ -18,6 +18,7 @@ import {
   Clock,
   Network,
   BrainCircuit,
+  Sunrise,
   ScrollText,
   Clapperboard,
   Wallet,
@@ -35,6 +36,7 @@ export type NavLink = {
 
 export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard", labelKey: "nav.overview", icon: LayoutDashboard, tone: "lime" },
+  { href: "/dashboard/brief", labelKey: "nav.brief", icon: Sunrise, tone: "lime" },
   { href: "/dashboard/cerebro", labelKey: "nav.brain", icon: BrainCircuit, tone: "lime" },
   { href: "/dashboard/arquitectura", labelKey: "nav.architecture", icon: Network, tone: "lime" },
   { href: "/dashboard/actividad", labelKey: "nav.activity", icon: ScrollText, tone: "lime" },

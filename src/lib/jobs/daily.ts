@@ -7,6 +7,7 @@ import { syncAllMetaAccounts } from "@/lib/meta/sync";
 import { generateApprovalRecommendations } from "@/lib/approval/recommender";
 import { reportError } from "@/lib/alerts";
 import { refreshAllCjLinks, syncCjOrders } from "@/lib/suppliers/cj-service";
+import { sendDailyBriefs } from "@/lib/brief/send";
 
 const attempt = async <T>(fn: () => Promise<T>) => {
   try {
@@ -64,6 +65,9 @@ export async function runDaily() {
     })
   );
 
+  // Último paso: con todo sincronizado y las recomendaciones del día creadas, manda el brief.
+  const briefs = await attempt(() => sendDailyBriefs(stores.map((store) => store.id), new Date()));
+
   // Individual CJ link failures are recorded on each link (shown on the product page), not as a job failure.
-  return { failed, stores: stores.length, shopify, drain, cjOrders, cjLinks, meta, recommendations };
+  return { failed, stores: stores.length, shopify, drain, cjOrders, cjLinks, meta, recommendations, briefs };
 }

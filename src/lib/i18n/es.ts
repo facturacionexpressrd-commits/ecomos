@@ -19,6 +19,7 @@ export const es = {
   "nav.overview": "Resumen",
   "nav.architecture": "Arquitectura",
   "nav.brain": "El Cerebro",
+  "nav.brief": "Brief de la mañana",
   "nav.activity": "Actividad de agentes",
   "nav.creativeStudio": "Estudio creativo",
   "nav.finance": "Finanzas",
