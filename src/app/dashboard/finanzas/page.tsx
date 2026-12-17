@@ -170,7 +170,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <section className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-5">
             <header>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">P&L · últimos {WINDOW_DAYS} días</p>
-              <p className="text-xs text-neutral-400">Cerrado por el trabajo nocturno de las 6:00</p>
+              <p className="text-xs text-neutral-400">Cerrado por el trabajo de las 7:00 AM (hora de RD)</p>
             </header>
 
             <div>

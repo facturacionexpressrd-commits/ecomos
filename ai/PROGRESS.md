@@ -48,6 +48,9 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (g) — Cron moved to `0 11 * * *` (11:00 UTC = 07:00 RD) so the morning brief lands at 7 AM; the store sync
+now also runs at 7 AM RD.
+
 2026-12-17 (f) — Morning brief: `/dashboard/brief` (yesterday's sales from orders, 7-day net profit when metric rows
 exist, problems from the last 24 h via `describeActivity`, open exceptions, pending approvals via `ApprovalQueue`).
 `runDaily()` ends with `sendDailyBriefs()` (`src/lib/brief/`): one notification + email per approver per store, skipped
