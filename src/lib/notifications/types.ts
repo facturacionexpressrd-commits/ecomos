@@ -9,7 +9,8 @@ export type NotificationType =
   | "product_published"
   | "order_routed"
   | "sync_completed"
-  | "error_alert";
+  | "error_alert"
+  | "daily_brief";
 
 export interface Notification {
   id: string;

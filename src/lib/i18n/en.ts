@@ -21,6 +21,7 @@ export const en: Record<keyof typeof es, string> = {
   "nav.overview": "Overview",
   "nav.architecture": "Architecture",
   "nav.brain": "The Brain",
+  "nav.brief": "Morning brief",
   "nav.activity": "Agent activity",
   "nav.creativeStudio": "Creative studio",
   "nav.finance": "Finance",
