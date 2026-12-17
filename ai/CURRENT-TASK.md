@@ -31,7 +31,7 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
 - Done: Creative Studio on real CreativeIdea rows + human-submitted creative approvals.
 - Done: Cerebro on real state; nightly job logs `nightly.completed`.
 - Done: morning brief page + nightly send.
-- Next: compute DailyFinancialMetric for days with orders but no Meta spend.
+- Done: DailyFinancialMetric for days with orders but no Meta spend.
 - Still sample: `/dashboard/voz-del-cliente` (no reviews table). 30 Deep Society (0c57uv-pt.myshopify.com) can't
   install the main Shopify app; needs a custom-distribution app + SHOPIFY_ALT_* env (only one alt app supported today). Next candidates: 7:00 brief job,
   a reviews source (Judge.me / Shopify) to feed hooks.

@@ -48,6 +48,11 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (h) — Profit closes without Meta: `src/lib/finance/order-days.ts` (`rollupOrderDays`, called by `runDaily()` for
+every connected store) upserts DailyFinancialMetric for every UTC day with orders in the last 14 days. The Meta rollup
+now uses the same `upsertDailyMetric`, so both paths compute identically; ad spend is still subtracted separately from
+MetaSpendDaily. Fixes the gap noted in (f).
+
 2026-12-17 (g) — Cron moved to `0 11 * * *` (11:00 UTC = 07:00 RD) so the morning brief lands at 7 AM; the store sync
 now also runs at 7 AM RD.
 

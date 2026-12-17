@@ -102,7 +102,7 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
           </div>
         ) : (
           <p className="mt-2 text-xs text-neutral-500">
-            Aún no hay días cerrados. Hoy el cierre diario de utilidad solo se calcula en días con gasto de Meta.
+            Aún no hay días cerrados. El trabajo de las 7:00 AM cierra cada día con órdenes.
           </p>
         )}
       </section>

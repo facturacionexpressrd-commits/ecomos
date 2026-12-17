@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { buildDailyMetric } from "@/lib/finance/daily";
+import { upsertDailyMetric } from "@/lib/finance/order-days";
 import type { Prisma } from "@prisma/client";
 
 /**
@@ -69,12 +69,8 @@ async function rollupDayForStore(storeId: string, date: Date): Promise<void> {
   const totalConversions = spendAgg._sum.conversions ?? 0;
 
   // Recompute from real orders every run so late orders and refunds correct the row.
-  const { unknownCostLineItems, unknownCostUnits, ...metric } = await computeDailyMetric(storeId, date);
-  const saved = await prisma.dailyFinancialMetric.upsert({
-    where: { storeId_date: { storeId, date } },
-    create: { storeId, date, ...metric },
-    update: metric,
-  });
+  // Mismo cálculo que el cierre de días sin pauta (src/lib/finance/order-days.ts).
+  const { saved, unknownCostLineItems, unknownCostUnits } = await upsertDailyMetric(storeId, date);
 
   const contributionRoas =
     totalSpend > 0 ? saved.contributionProfit.toNumber() / totalSpend : 0;
@@ -91,40 +87,6 @@ async function rollupDayForStore(storeId: string, date: Date): Promise<void> {
       ? `, WARNING: ${unknownCostLineItems} line item(s) / ${unknownCostUnits} unit(s) had no COGS entry and were excluded from cogs`
       : "")
   );
-}
-
-async function computeDailyMetric(storeId: string, date: Date) {
-  const startOfDay = new Date(date);
-  startOfDay.setUTCHours(0, 0, 0, 0);
-  const endOfDay = new Date(startOfDay);
-  endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
-
-  const [store, orders] = await Promise.all([
-    prisma.store.findUniqueOrThrow({
-      where: { id: storeId },
-      select: { paymentFeePercent: true, paymentFeeFixed: true },
-    }),
-    prisma.order.findMany({
-      where: { storeId, placedAt: { gte: startOfDay, lt: endOfDay } },
-      select: {
-        totalPrice: true,
-        refunds: { select: { amount: true } },
-        lineItems: { select: { quantity: true, variant: { select: { cost: true } } } },
-      },
-    }),
-  ]);
-
-  return buildDailyMetric({
-    feePercent: store.paymentFeePercent.toNumber(),
-    feeFixed: store.paymentFeeFixed.toNumber(),
-    orders: orders.map((o) => ({
-      totalPrice: o.totalPrice.toNumber(),
-      refunded: o.refunds.reduce((sum, r) => sum + r.amount.toNumber(), 0),
-    })),
-    lines: orders.flatMap((o) =>
-      o.lineItems.map((l) => ({ quantity: l.quantity, unitCost: l.variant?.cost?.toNumber() ?? null }))
-    ),
-  });
 }
 
 /** Rolls up every store with a connected Meta account; one store failing never stops the rest. */
