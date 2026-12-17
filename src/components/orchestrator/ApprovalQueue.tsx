@@ -88,7 +88,7 @@ export function ApprovalQueue({
       <header className="flex items-center justify-between gap-3 border-b border-neutral-100 px-5 py-3">
         <div className="flex items-center gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{title}</p>
-          <span className="rounded-full bg-pink-50 px-2 py-0.5 text-[10px] font-semibold text-pink-700">
+          <span className="whitespace-nowrap rounded-full bg-pink-50 px-2 py-0.5 text-[10px] font-semibold text-pink-700">
             {waiting} esperando
           </span>
         </div>

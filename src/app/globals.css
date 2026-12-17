@@ -154,4 +154,12 @@ body {
 [data-theme="dark"] .bg-red-50 { background-color: rgba(239, 68, 68, 0.12); }
 [data-theme="dark"] .text-red-700 { color: #fca5a5; }
 [data-theme="dark"] .bg-sky-50 { background-color: rgba(56, 189, 248, 0.1); }
+/* Chips de los módulos Finanzas, Actividad y Estudio Creativo. */
+[data-theme="dark"] .bg-pink-50 { background-color: rgba(236, 72, 153, 0.12); }
+[data-theme="dark"] .bg-lime-100 { background-color: rgba(163, 230, 53, 0.14); }
+[data-theme="dark"] .text-lime-800 { color: #bef264; }
+[data-theme="dark"] .text-amber-800 { color: #fcd34d; }
+[data-theme="dark"] .border-amber-200 { border-color: rgba(245, 158, 11, 0.3); }
+[data-theme="dark"] .text-red-600 { color: #f87171; }
+[data-theme="dark"] .bg-neutral-950 { background-color: #1c1c1c; }
 [data-theme="dark"] .ring-neutral-200 { --tw-ring-color: rgba(233, 227, 214, 0.14); }
