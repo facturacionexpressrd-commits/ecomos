@@ -48,6 +48,13 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 — Missing ReStructure modules added as reviewable screens (sample data, labelled "Datos de ejemplo"):
+`/dashboard/cerebro` (Brain command center: 4 brain agents, 12-module agent graph, end-to-end daily process),
+`/dashboard/estudio-creativo` (voice of customer → hooks → angles → UGC scripts → variations → green-light queue),
+`/dashboard/finanzas` (one-page daily P&L, true margin per SKU, 14-day cash, approve-next-actions),
+`/dashboard/actividad` (Data & Observability + agent activity log). New client component `GreenLightQueue`
+(local state only, not yet wired to /api/approvals). No schema change.
+
 2026-10-16 — EcomOS Operator conversational agent (Product Scout) added: read-only tool layer,
 bounded Claude tool-use loop, chat UI with source labels and data-processing notice. No migration.
 

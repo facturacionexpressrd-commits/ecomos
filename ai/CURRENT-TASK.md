@@ -24,6 +24,11 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
 - Needs `ANTHROPIC_API_KEY` in the Vercel preview environment to answer; without it the endpoint
   returns 503 with a clear message.
 
+## Update 2026-12-17 (ReStructure process screens)
+- Branch `feat/restructure-missing-modules`: Brain, Creative Studio, Finance and Agent Activity pages + nav.
+- Next: wire `/dashboard/finanzas` to the real P&L already computed in `/dashboard`, `GreenLightQueue` to
+  `/api/approvals`, and `/dashboard/actividad` to `AuditLog` agent.* rows.
+
 ## Current State (verified 2026-10-01)
 - Deployed: https://ecomos-omega.vercel.app, `/api/health` → 200
 - Agent Dashboard: `/components/agents/agents-dashboard.tsx` ready (awaiting Runable webhook integration)
