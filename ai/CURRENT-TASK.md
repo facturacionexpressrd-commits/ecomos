@@ -29,7 +29,9 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
 - Done: Finanzas on real data + real approval decisions (PR #12).
 - Done: overview P&L window fix; Actividad from AuditLog.
 - Done: Creative Studio on real CreativeIdea rows + human-submitted creative approvals.
-- Still sample: `/dashboard/cerebro`, `/dashboard/voz-del-cliente` (no reviews table). Next candidates: 7:00 brief job,
+- Done: Cerebro on real state; nightly job logs `nightly.completed`.
+- Still sample: `/dashboard/voz-del-cliente` (no reviews table). 30 Deep Society (0c57uv-pt.myshopify.com) can't
+  install the main Shopify app; needs a custom-distribution app + SHOPIFY_ALT_* env (only one alt app supported today). Next candidates: 7:00 brief job,
   a reviews source (Judge.me / Shopify) to feed hooks.
 
 ## Current State (verified 2026-10-01)

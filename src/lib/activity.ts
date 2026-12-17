@@ -70,6 +70,15 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: "aprobado",
       };
     }
+    case "nightly.completed": {
+      const ok = m.storeOk === true && m.jobFailed === false;
+      return {
+        agent: "Task Manager Agent",
+        module: "Cerebro",
+        text: ok ? "Corrió el trabajo nocturno sin fallas" : "El trabajo nocturno terminó con fallas",
+        status: ok ? "auto" : "error",
+      };
+    }
     case "creative.submitted":
       return { agent: "Creative Strategist", module: "Marketing", text: "Envió una idea creativa a aprobación", status: who };
     case "meta_sync_completed": {

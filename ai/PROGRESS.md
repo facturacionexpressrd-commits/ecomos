@@ -48,6 +48,12 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (e) — `/dashboard/cerebro` on real state: connections (Shopify via count, never selecting the token; Meta;
+CJ; AI key presence), nightly job health, pending approvals, open fulfillment exceptions, and per-module live/setup/soon
+with a reason (`src/lib/brain.ts`, tested in `tests/brain.test.ts`). `runDaily()` now writes one `nightly.completed`
+AuditLog row per store (`storeOk`, `jobFailed`), shown in Actividad. SampleBadge removed: no sample pages remain
+except `/dashboard/voz-del-cliente`.
+
 2026-12-17 (d) — `/dashboard/estudio-creativo` on real data: lists CreativeIdea rows (30 days), generates via the existing
 `/api/ai/creative/concepts` (ai:generate + "ideas" quota), and `POST /api/creative/submit` turns an idea into a
 `creative_approval` ApprovalAction (no executor: approving records the decision only, nothing goes to Meta; one

@@ -25,7 +25,7 @@ const attempt = async <T>(fn: () => Promise<T>) => {
 export async function runDaily() {
   const stores = await prisma.store.findMany({
     where: { accessTokenEncrypted: { not: null } },
-    select: { id: true, shopDomain: true, accessTokenEncrypted: true },
+    select: { id: true, organizationId: true, shopDomain: true, accessTokenEncrypted: true },
   });
 
   const shopify = [];
@@ -50,6 +50,19 @@ export async function runDaily() {
     !meta.ok ||
     !cjOrders.ok ||
     cjOrders.value.failed > 0;
+  // Una fila por tienda en AuditLog: es lo que El Cerebro y Actividad leen para saber cuándo corrió
+  // el trabajo nocturno y si falló. Si escribirla falla, el trabajo no se da por fallido.
+  await attempt(() =>
+    prisma.auditLog.createMany({
+      data: stores.map((store, i) => ({
+        organizationId: store.organizationId,
+        storeId: store.id,
+        action: "nightly.completed",
+        metadata: { storeOk: shopify[i].webhooks.ok && shopify[i].sync, jobFailed: failed },
+      })),
+    })
+  );
+
   // Individual CJ link failures are recorded on each link (shown on the product page), not as a job failure.
   return { failed, stores: stores.length, shopify, drain, cjOrders, cjLinks, meta, recommendations };
 }
