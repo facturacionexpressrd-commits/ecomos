@@ -50,6 +50,7 @@ export async function runDaily() {
     !meta.ok ||
     !cjOrders.ok ||
     cjOrders.value.failed > 0;
+  const storeOk = shopify.map((s) => s.webhooks.ok && s.sync);
   // Una fila por tienda en AuditLog: es lo que El Cerebro y Actividad leen para saber cuándo corrió
   // el trabajo nocturno y si falló. Si escribirla falla, el trabajo no se da por fallido.
   await attempt(() =>
@@ -58,7 +59,7 @@ export async function runDaily() {
         organizationId: store.organizationId,
         storeId: store.id,
         action: "nightly.completed",
-        metadata: { storeOk: shopify[i].webhooks.ok && shopify[i].sync, jobFailed: failed },
+        metadata: { storeOk: storeOk[i], jobFailed: failed },
       })),
     })
   );
