@@ -20,6 +20,10 @@ export const en: Record<keyof typeof es, string> = {
   // Navegación
   "nav.overview": "Overview",
   "nav.architecture": "Architecture",
+  "nav.brain": "The Brain",
+  "nav.activity": "Agent activity",
+  "nav.creativeStudio": "Creative studio",
+  "nav.finance": "Finance",
   "nav.stores": "Stores",
   "nav.orders": "Orders",
   "nav.products": "Products",

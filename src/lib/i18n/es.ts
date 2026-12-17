@@ -18,6 +18,10 @@ export const es = {
   // Navegación
   "nav.overview": "Resumen",
   "nav.architecture": "Arquitectura",
+  "nav.brain": "El Cerebro",
+  "nav.activity": "Actividad de agentes",
+  "nav.creativeStudio": "Estudio creativo",
+  "nav.finance": "Finanzas",
   "nav.stores": "Tiendas",
   "nav.orders": "Órdenes",
   "nav.products": "Productos",

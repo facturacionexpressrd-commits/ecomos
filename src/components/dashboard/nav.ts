@@ -17,6 +17,10 @@ import {
   MessagesSquare,
   Clock,
   Network,
+  BrainCircuit,
+  ScrollText,
+  Clapperboard,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
@@ -26,15 +30,18 @@ export type NavLink = {
   labelKey: MessageKey;
   icon: LucideIcon;
   /** Visible chip color on the dark sidebar (one of the module hues from the OS screenshots). */
-  tone?: "lime" | "sky" | "amber" | "violet" | "pink" | "slate";
+  tone?: "lime" | "sky" | "amber" | "violet" | "emerald" | "pink" | "slate";
 };
 
 export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard", labelKey: "nav.overview", icon: LayoutDashboard, tone: "lime" },
+  { href: "/dashboard/cerebro", labelKey: "nav.brain", icon: BrainCircuit, tone: "lime" },
   { href: "/dashboard/arquitectura", labelKey: "nav.architecture", icon: Network, tone: "lime" },
+  { href: "/dashboard/actividad", labelKey: "nav.activity", icon: ScrollText, tone: "lime" },
   { href: "/dashboard/products", labelKey: "nav.products", icon: Boxes, tone: "sky" },
   { href: "/dashboard/research", labelKey: "nav.research", icon: Telescope, tone: "sky" },
   { href: "/dashboard/competitors", labelKey: "nav.competitors", icon: Radar, tone: "sky" },
+  { href: "/dashboard/estudio-creativo", labelKey: "nav.creativeStudio", icon: Clapperboard, tone: "amber" },
   { href: "/dashboard/meta/campaigns", labelKey: "nav.campaigns", icon: Megaphone, tone: "amber" },
   { href: "/dashboard/voz-del-cliente", labelKey: "nav.voiceOfCustomer", icon: MessagesSquare, tone: "amber" },
   { href: "/dashboard/approvals", labelKey: "nav.approvals", icon: ClipboardCheck, tone: "amber" },
@@ -43,6 +50,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard/exceptions", labelKey: "nav.exceptions", icon: TriangleAlert, tone: "violet" },
   { href: "/dashboard/stores", labelKey: "nav.stores", icon: StoreIcon, tone: "violet" },
   { href: "/dashboard/integrations", labelKey: "nav.integrations", icon: Plug, tone: "violet" },
+  { href: "/dashboard/finanzas", labelKey: "nav.finance", icon: Wallet, tone: "emerald" },
   { href: "/dashboard/agents", labelKey: "nav.agents", icon: Bot, tone: "pink" },
   { href: "/dashboard/customers", labelKey: "nav.customers", icon: Users, tone: "pink" },
   { href: "/dashboard/analytics", labelKey: "nav.analytics", icon: LineChart, tone: "slate" },
@@ -58,6 +66,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { labelEs: "Inteligencia", links: NAV_LINKS.filter((l) => l.tone === "sky") },
   { labelEs: "Estudio Creativo", links: NAV_LINKS.filter((l) => l.tone === "amber") },
   { labelEs: "Operaciones", links: NAV_LINKS.filter((l) => l.tone === "violet") },
+  { labelEs: "Finanzas", links: NAV_LINKS.filter((l) => l.tone === "emerald") },
   { labelEs: "Agentes", links: NAV_LINKS.filter((l) => l.tone === "pink") },
   { labelEs: "Ajustes", links: NAV_LINKS.filter((l) => l.tone === "slate") },
 ];
@@ -67,6 +76,7 @@ export const TONE_BG: Record<NonNullable<NavLink["tone"]>, string> = {
   sky: "bg-sky-400/15 text-sky-300",
   amber: "bg-amber-400/15 text-amber-300",
   violet: "bg-violet-400/15 text-violet-300",
+  emerald: "bg-emerald-400/15 text-emerald-300",
   pink: "bg-pink-400/15 text-pink-300",
   slate: "bg-slate-400/15 text-slate-300",
 };

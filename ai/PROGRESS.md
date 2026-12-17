@@ -48,6 +48,30 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (d) — `/dashboard/estudio-creativo` on real data: lists CreativeIdea rows (30 days), generates via the existing
+`/api/ai/creative/concepts` (ai:generate + "ideas" quota), and `POST /api/creative/submit` turns an idea into a
+`creative_approval` ApprovalAction (no executor: approving records the decision only, nothing goes to Meta; one
+approval per idea; audited as `creative.submitted`). ApprovalCenter hides confidence for creative_approval
+(confidenceScore stored as 0, not a forecast). Removed GreenLightQueue. No reviews table exists, so hooks come from
+product title/description only — the page says so.
+
+2026-12-17 (c) — Overview P&L fixed: revenue, costs and Meta spend now share one 7-day window via `buildPeriodPnl`
+(card relabelled "P&L · últimos 7 días"). `/dashboard/actividad` reads real `AuditLog` rows for the store (7 days,
+RD time, module filter via `?modulo=`), mapped by `src/lib/activity.ts` from known safe metadata fields only
+(tested in `tests/activity.test.ts`; never shows raw metadata or invitation emails).
+
+2026-12-17 (b) — `/dashboard/finanzas` now reads real data: 7-day P&L from DailyFinancialMetric + MetaSpendDaily over the
+SAME window (`src/lib/finance/period-pnl.ts`, tested in `tests/period-pnl.test.ts`), gross margin per product from
+OrderLineItem × variant cost (flags missing costs), and pending ApprovalAction rows decided through
+`/api/approvals/decide` via the new `ApprovalQueue` client component (per-item confirm, no approve-all, honours
+`approvals:decide`). 
+2026-12-17 — Missing ReStructure modules added as reviewable screens (sample data, labelled "Datos de ejemplo"):
+`/dashboard/cerebro` (Brain command center: 4 brain agents, 12-module agent graph, end-to-end daily process),
+`/dashboard/estudio-creativo` (voice of customer → hooks → angles → UGC scripts → variations → green-light queue),
+`/dashboard/finanzas` (one-page daily P&L, true margin per SKU, 14-day cash, approve-next-actions),
+`/dashboard/actividad` (Data & Observability + agent activity log). New client component `GreenLightQueue`
+(local state only, not yet wired to /api/approvals). No schema change.
+
 2026-10-16 — EcomOS Operator conversational agent (Product Scout) added: read-only tool layer,
 bounded Claude tool-use loop, chat UI with source labels and data-processing notice. No migration.
 
