@@ -32,7 +32,7 @@ export async function runDaily() {
 
   const shopify = [];
   for (const store of stores) {
-    const webhooks = await attempt(() => registerWebhooks(store.shopDomain, await getStoreAccessToken(store.id)));
+    const webhooks = await attempt(async () => registerWebhooks(store.shopDomain, await getStoreAccessToken(store.id)));
     const sync = await attempt(() => enqueueSyncStore({ storeId: store.id }));
     shopify.push({ shop: store.shopDomain, webhooks, sync: sync.ok });
   }
