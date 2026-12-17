@@ -169,7 +169,7 @@ export default function CreativeStudioPage() {
         <GreenLightQueue
           title="Cola de aprobación"
           items={QUEUE}
-          footer="Lo aprobado pasa al Meta Ads Agent. Lo rechazado vuelve al Creative Strategist."
+          footer="Ejemplo: estos botones no guardan nada todavía. Las aprobaciones reales están en Finanzas y en Aprobaciones."
         />
       </div>
     </div>
