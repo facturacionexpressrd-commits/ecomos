@@ -11,13 +11,25 @@ function env(name: string): string {
 
 export type ShopifyAppCredentials = { apiKey: string; apiSecret: string; webhookSecret: string };
 
-/** Shops listed in SHOPIFY_ALT_SHOPS (comma-separated myshopify domains), normalised. */
-export function altShops(raw = process.env.SHOPIFY_ALT_SHOPS): string[] {
+/** Comma-separated myshopify domains, normalised. */
+function parseShops(raw: string | undefined): string[] {
   return (raw ?? "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
 }
+
+/** Shops listed in SHOPIFY_ALT_SHOPS (comma-separated myshopify domains), normalised. */
+export function altShops(raw = process.env.SHOPIFY_ALT_SHOPS): string[] {
+  return parseShops(raw);
+}
+
+/**
+ * Ranuras de apps privadas (custom distribution). Shopify ata cada una a sus tiendas, así que cada
+ * tienda privada nueva puede necesitar su propia app: SHOPIFY_ALT_* es la primera y
+ * SHOPIFY_ALT2_* … SHOPIFY_ALT9_* las siguientes, cada una con _API_KEY, _API_SECRET y _SHOPS.
+ */
+const ALT_PREFIXES = ["SHOPIFY_ALT", ...Array.from({ length: 8 }, (_, i) => `SHOPIFY_ALT${i + 2}`)];
 
 /**
  * Which Shopify app a shop installs through. Most shops use the main (public) app; shops listed in
@@ -25,17 +37,22 @@ export function altShops(raw = process.env.SHOPIFY_ALT_SHOPS): string[] {
  * Keeping it separate leaves the main app free for public distribution.
  */
 export function appForShop(shop: string): ShopifyAppCredentials {
-  if (altShops().includes(shop.toLowerCase())) {
-    const apiSecret = env("SHOPIFY_ALT_API_SECRET");
-    // A custom app signs its webhooks with its own client secret.
-    return { apiKey: env("SHOPIFY_ALT_API_KEY"), apiSecret, webhookSecret: apiSecret };
+  const domain = shop.toLowerCase();
+  for (const prefix of ALT_PREFIXES) {
+    if (parseShops(process.env[`${prefix}_SHOPS`]).includes(domain)) {
+      const apiSecret = env(`${prefix}_API_SECRET`);
+      // A custom app signs its webhooks with its own client secret.
+      return { apiKey: env(`${prefix}_API_KEY`), apiSecret, webhookSecret: apiSecret };
+    }
   }
   return { apiKey: env("SHOPIFY_API_KEY"), apiSecret: env("SHOPIFY_API_SECRET"), webhookSecret: env("SHOPIFY_WEBHOOK_SECRET") };
 }
 
 /** Every secret that may sign an incoming webhook: a delivery is genuine if any of our apps signed it. */
 export function webhookSecrets(): string[] {
-  return [process.env.SHOPIFY_WEBHOOK_SECRET, process.env.SHOPIFY_ALT_API_SECRET].filter((s): s is string => !!s);
+  return [process.env.SHOPIFY_WEBHOOK_SECRET, ...ALT_PREFIXES.map((p) => process.env[`${p}_API_SECRET`])].filter(
+    (s): s is string => !!s
+  );
 }
 
 /** Signed OAuth state: ties the callback to the install request (CSRF) and carries the org + inviting user. */
