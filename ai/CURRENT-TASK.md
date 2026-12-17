@@ -27,8 +27,9 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
 ## Update 2026-12-17 (ReStructure process screens)
 - Branch `feat/restructure-missing-modules`: Brain, Creative Studio, Finance and Agent Activity pages + nav.
 - Done: Finanzas on real data + real approval decisions (PR #12).
-- Next: `/dashboard/actividad` from `AuditLog`; fix the overview's mixed P&L window; creative approvals need an
-  agent that writes `creative_approval` rows (agent permission change, discuss first).
+- Done: overview P&L window fix; Actividad from AuditLog.
+- Still sample data: `/dashboard/cerebro`, `/dashboard/estudio-creativo`. Creative approvals need an agent that
+  writes `creative_approval` rows (agent permission change, discuss first). 7:00 brief job after that.
 
 ## Current State (verified 2026-10-01)
 - Deployed: https://ecomos-omega.vercel.app, `/api/health` → 200

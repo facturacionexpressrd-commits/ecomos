@@ -12,6 +12,7 @@ export function DailyPnL({
   netProfit,
   bestSellers,
   currency = "USD",
+  periodLabel = "Diario P&L",
 }: {
   storeName: string;
   date: Date;
@@ -20,6 +21,7 @@ export function DailyPnL({
   netProfit: number;
   bestSellers: BestSeller[];
   currency?: string;
+  periodLabel?: string;
 }) {
   const fmtDate = new Intl.DateTimeFormat("es-DO", {
     weekday: "long",
@@ -32,7 +34,7 @@ export function DailyPnL({
       <header className="flex items-start justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">
-            Diario P&L
+            {periodLabel}
           </p>
           <p className="mt-0.5 text-base font-semibold text-neutral-900">{storeName}</p>
           <p className="text-xs capitalize text-neutral-500">{fmtDate}</p>

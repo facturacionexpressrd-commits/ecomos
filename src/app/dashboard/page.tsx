@@ -13,6 +13,7 @@ import { DailyPnL, type BestSeller, type PnLLine } from "@/components/orchestrat
 import { NextActions, type NextAction } from "@/components/orchestrator/NextActions";
 import { AgentTerminal, type AgentRunLine } from "@/components/orchestrator/AgentTerminal";
 import { getT } from "@/lib/i18n/server";
+import { buildPeriodPnl } from "@/lib/finance/period-pnl";
 
 const toNum = (d: { toNumber: () => number } | null | undefined) => (d ? d.toNumber() : 0);
 
@@ -63,14 +64,15 @@ export default async function OrchestratorPage({
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  // Ventana de 7 días contando hoy, igual que /dashboard/finanzas.
   const since7 = new Date(today);
-  since7.setDate(since7.getDate() - 7);
+  since7.setDate(since7.getDate() - 6);
 
   const [
     store,
     latestMetrics,
     recentMetrics,
-    adSpendAgg,
+    spendRows,
     topLineItems,
     latestOrder,
     productCount,
@@ -90,9 +92,9 @@ export default async function OrchestratorPage({
       where: { storeId, date: { gte: since7 } },
       orderBy: { date: "asc" },
     }),
-    prisma.metaSpendDaily.aggregate({
+    prisma.metaSpendDaily.findMany({
       where: { storeId, date: { gte: since7 } },
-      _sum: { spend: true },
+      select: { date: true, spend: true },
     }),
     prisma.orderLineItem.findMany({
       where: { storeId, order: { placedAt: { gte: since7 } } },
@@ -121,21 +123,24 @@ export default async function OrchestratorPage({
 
   const currency = latestOrder?.currency ?? "USD";
 
-  // Build daily P&L: prefer the most recent nightly metric; synthesise 7-day roll-up if none.
-  const revenue = latestMetrics
-    ? toNum(latestMetrics.grossRevenue)
-    : recentMetrics.reduce((s, d) => s + toNum(d.grossRevenue), 0);
-  const refundsCost = latestMetrics
-    ? toNum(latestMetrics.refunds)
-    : recentMetrics.reduce((s, d) => s + toNum(d.refunds), 0);
-  const feesCost = latestMetrics
-    ? toNum(latestMetrics.fees)
-    : recentMetrics.reduce((s, d) => s + toNum(d.fees), 0);
-  const cogsCost = latestMetrics
-    ? toNum(latestMetrics.cogs)
-    : recentMetrics.reduce((s, d) => s + toNum(d.cogs), 0);
-  const adSpend = toNum(adSpendAgg._sum.spend);
-  const netProfit = revenue - refundsCost - feesCost - cogsCost - adSpend;
+  // P&L de 7 días: ingresos, costos y pauta sobre la MISMA ventana. Antes se restaban 7 días de
+  // pauta a un solo día de ingresos y la utilidad salía subestimada.
+  const pnl = buildPeriodPnl(
+    recentMetrics.map((m) => ({
+      date: m.date,
+      grossRevenue: toNum(m.grossRevenue),
+      refunds: toNum(m.refunds),
+      fees: toNum(m.fees),
+      cogs: toNum(m.cogs),
+    })),
+    spendRows.map((r) => ({ date: r.date, spend: toNum(r.spend) }))
+  );
+  const revenue = pnl.revenue;
+  const refundsCost = pnl.refunds;
+  const feesCost = pnl.fees;
+  const cogsCost = pnl.cogs;
+  const adSpend = pnl.adSpend;
+  const netProfit = pnl.netProfit;
 
   const costs: PnLLine[] = [
     { label: "Producto y COGS", value: cogsCost, tone: "cost" },
@@ -216,6 +221,7 @@ export default async function OrchestratorPage({
         <DailyPnL
           storeName={store.name}
           date={latestMetrics?.date ?? new Date()}
+          periodLabel="P&L · últimos 7 días"
           revenue={revenue}
           costs={costs}
           netProfit={netProfit}

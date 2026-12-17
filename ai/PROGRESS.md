@@ -48,12 +48,16 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (c) — Overview P&L fixed: revenue, costs and Meta spend now share one 7-day window via `buildPeriodPnl`
+(card relabelled "P&L · últimos 7 días"). `/dashboard/actividad` reads real `AuditLog` rows for the store (7 days,
+RD time, module filter via `?modulo=`), mapped by `src/lib/activity.ts` from known safe metadata fields only
+(tested in `tests/activity.test.ts`; never shows raw metadata or invitation emails).
+
 2026-12-17 (b) — `/dashboard/finanzas` now reads real data: 7-day P&L from DailyFinancialMetric + MetaSpendDaily over the
 SAME window (`src/lib/finance/period-pnl.ts`, tested in `tests/period-pnl.test.ts`), gross margin per product from
 OrderLineItem × variant cost (flags missing costs), and pending ApprovalAction rows decided through
 `/api/approvals/decide` via the new `ApprovalQueue` client component (per-item confirm, no approve-all, honours
-`approvals:decide`). Note: `/dashboard` overview still subtracts 7 days of ad spend from one day of revenue.
-
+`approvals:decide`). 
 2026-12-17 — Missing ReStructure modules added as reviewable screens (sample data, labelled "Datos de ejemplo"):
 `/dashboard/cerebro` (Brain command center: 4 brain agents, 12-module agent graph, end-to-end daily process),
 `/dashboard/estudio-creativo` (voice of customer → hooks → angles → UGC scripts → variations → green-light queue),
