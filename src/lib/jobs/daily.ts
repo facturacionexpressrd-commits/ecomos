@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { decryptSecret } from "@/lib/crypto";
+import { getStoreAccessToken } from "@/lib/shopify/token";
 import { enqueueSyncStore } from "@/lib/jobs/boss";
 import { drainAndContinue } from "@/lib/jobs/drain";
 import { registerWebhooks } from "@/lib/shopify/webhooks";
@@ -32,7 +32,7 @@ export async function runDaily() {
 
   const shopify = [];
   for (const store of stores) {
-    const webhooks = await attempt(() => registerWebhooks(store.shopDomain, decryptSecret(store.accessTokenEncrypted!)));
+    const webhooks = await attempt(async () => registerWebhooks(store.shopDomain, await getStoreAccessToken(store.id)));
     const sync = await attempt(() => enqueueSyncStore({ storeId: store.id }));
     shopify.push({ shop: store.shopDomain, webhooks, sync: sync.ok });
   }

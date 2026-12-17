@@ -89,23 +89,45 @@ export function buildAuthorizeUrl(shop: string, state: string): string {
   return url.toString();
 }
 
-export async function exchangeCodeForToken(
-  shop: string,
-  code: string
-): Promise<{ accessToken: string; scope: string }> {
-  const app = appForShop(shop);
+/** Respuesta del endpoint de tokens de Shopify. Los campos de expiración vienen solo con expiring=1. */
+export type ShopifyTokenResponse = {
+  access_token: string;
+  scope?: string;
+  expires_in?: number;
+  refresh_token?: string;
+  refresh_token_expires_in?: number;
+};
+
+async function postTokenEndpoint(shop: string, body: Record<string, string>): Promise<ShopifyTokenResponse> {
   const res = await fetch(`https://${shop}/admin/oauth/access_token`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: app.apiKey, client_secret: app.apiSecret, code }),
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams(body).toString(),
   });
-
   if (!res.ok) {
-    throw new Error(`Shopify token exchange failed: ${res.status} ${await res.text()}`);
+    throw new Error(`Shopify token request failed: ${res.status} ${await res.text()}`);
   }
+  return (await res.json()) as ShopifyTokenResponse;
+}
 
-  const data = (await res.json()) as { access_token: string; scope: string };
-  return { accessToken: data.access_token, scope: data.scope };
+/**
+ * Cambia el código de OAuth por un token offline QUE EXPIRA (expiring=1): Shopify ya no acepta
+ * tokens permanentes en apps creadas desde el 1 de diciembre de 2026, y las públicas los pierden en 2027.
+ */
+export async function exchangeCodeForToken(shop: string, code: string): Promise<ShopifyTokenResponse> {
+  const app = appForShop(shop);
+  return postTokenEndpoint(shop, { client_id: app.apiKey, client_secret: app.apiSecret, code, expiring: "1" });
+}
+
+/** Renueva un token offline que expira. Devuelve un token y un refresh token nuevos. */
+export async function refreshShopifyToken(shop: string, refreshToken: string): Promise<ShopifyTokenResponse> {
+  const app = appForShop(shop);
+  return postTokenEndpoint(shop, {
+    client_id: app.apiKey,
+    client_secret: app.apiSecret,
+    grant_type: "refresh_token",
+    refresh_token: refreshToken,
+  });
 }
 
 export async function shopifyGraphQL<T>(

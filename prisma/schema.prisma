@@ -235,6 +235,11 @@ model Store {
   platform             Platform  @default(shopify)
   shopDomain           String    @unique
   accessTokenEncrypted String?
+  // Tokens que expiran (apps creadas desde dic-2026): el access token dura 1 h y se renueva con el
+  // refresh token (90 días). null en tiendas con token permanente. Ver src/lib/shopify/token.ts.
+  refreshTokenEncrypted String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
   scope                String?
   status               StoreStatus @default(pending)
   // Estimated payment processing fee: percent of sold revenue + fixed amount per order.

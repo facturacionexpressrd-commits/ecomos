@@ -1,7 +1,7 @@
 import { after, NextRequest } from "next/server";
 import { drainAndContinue } from "@/lib/jobs/drain";
 import { prisma } from "@/lib/db";
-import { encryptSecret } from "@/lib/crypto";
+import { tokenColumns } from "@/lib/shopify/token";
 import { verifyOAuthHmac } from "@/lib/shopify/hmac";
 import { appForShop, exchangeCodeForToken, verifyState } from "@/lib/shopify/client";
 import { enqueueSyncStore } from "@/lib/jobs/boss";
@@ -29,8 +29,11 @@ export async function GET(request: NextRequest) {
     return new Response("Invalid or expired state", { status: 401 });
   }
 
-  const { accessToken, scope } = await exchangeCodeForToken(shop, code);
-  const accessTokenEncrypted = encryptSecret(accessToken);
+  // Token offline que expira (1 h) + refresh token (90 días); src/lib/shopify/token.ts lo renueva.
+  const tokenRes = await exchangeCodeForToken(shop, code);
+  const accessToken = tokenRes.access_token;
+  const scope = tokenRes.scope ?? null;
+  const tokens = tokenColumns(tokenRes, new Date());
 
   const store = await prisma.store.upsert({
     where: { shopDomain: shop },
@@ -38,13 +41,13 @@ export async function GET(request: NextRequest) {
       organizationId: decoded.organizationId,
       name: shop,
       shopDomain: shop,
-      accessTokenEncrypted,
+      ...tokens,
       scope,
       status: "connected",
       connectedAt: new Date(),
     },
     update: {
-      accessTokenEncrypted,
+      ...tokens,
       scope,
       status: "connected",
       connectedAt: new Date(),
