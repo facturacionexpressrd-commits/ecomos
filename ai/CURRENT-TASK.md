@@ -32,6 +32,9 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
 - Done: Cerebro on real state; nightly job logs `nightly.completed`.
 - Done: morning brief page + nightly send.
 - Done: DailyFinancialMetric for days with orders but no Meta spend.
+- Done: expiring Shopify tokens; 30 Deep connects through SHOPIFY_ALT_*.
+- Open: restore SHOPIFY_API_KEY (main app) in Vercel; migrate fe-multi-store-dev's non-expiring token before public
+  apps lose them (installs blocked 2027-01-01, API rejected 2027-04-01); ranser Vercel invoice overdue.
 - Still sample: `/dashboard/voz-del-cliente` (no reviews table). 30 Deep Society (0c57uv-pt.myshopify.com) can't
   install the main Shopify app; needs a custom-distribution app + SHOPIFY_ALT_* env (only one alt app supported today). Next candidates: 7:00 brief job,
   a reviews source (Judge.me / Shopify) to feed hooks.

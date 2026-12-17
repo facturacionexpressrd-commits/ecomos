@@ -48,6 +48,16 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (j) — Shopify expiring offline tokens. Shopify rejects non-expiring tokens for apps created on/after
+2026-12-01 (and for public apps from 2027). OAuth now sends `expiring=1`; Store gained `refreshTokenEncrypted`,
+`accessTokenExpiresAt`, `refreshTokenExpiresAt` (migration `20261217000000_shopify_expiring_tokens`, applied to the
+Supabase DB via its migration history like earlier ones). `src/lib/shopify/token.ts#getStoreAccessToken` is the only
+way to get a Shopify token: it refreshes within 5 min of expiry and saves the new pair. Sync, nightly webhooks, the CJ
+address lookup and product-copy publish use it (publish previously sent the ENCRYPTED token — fixed). Legacy
+non-expiring tokens (fe-multi-store-dev) keep working until migrated. 30 Deep (0c57uv-pt) now uses the first private
+slot SHOPIFY_ALT_* (the old holder ffn9tx-ff was never connected). SHOPIFY_API_KEY (main app) was overwritten in Vercel
+on 2026-12-17 and must be restored from Vercel history / the main app's Client ID.
+
 2026-12-17 (i) — Several private Shopify apps: `appForShop` / `webhookSecrets` now read SHOPIFY_ALT_* and SHOPIFY_ALT2_* …
 SHOPIFY_ALT9_* (each with _API_KEY, _API_SECRET, _SHOPS); tests in `tests/shopify-apps.test.ts`. The first slot is used
 by another store; 30 Deep Society (0c57uv-pt.myshopify.com) uses SHOPIFY_ALT2_* with the "EcomOS" app in the

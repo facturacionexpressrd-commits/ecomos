@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { decryptSecret } from "@/lib/crypto";
+import { getStoreAccessToken } from "@/lib/shopify/token";
 import { shopifyGraphQL } from "@/lib/shopify/client";
 
 type PageInfo = { hasNextPage: boolean; endCursor: string | null };
@@ -424,7 +424,9 @@ async function syncOrders(ctx: Ctx, since: Date | null) {
 export async function syncStore(storeId: string, deadline = Infinity): Promise<boolean> {
   const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId } });
   if (!store.accessTokenEncrypted) throw new Error(`Store ${storeId} has no access token — connect it first`);
-  const ctx: Ctx = { storeId, shop: store.shopDomain, accessToken: decryptSecret(store.accessTokenEncrypted), deadline };
+  // Renueva el token si vence pronto. Un token que expira dura 1 h: suficiente para una corrida con
+  // plazo; una sincronización más larga sigue en un trabajo nuevo, que vuelve a pedir token.
+  const ctx: Ctx = { storeId, shop: store.shopDomain, accessToken: await getStoreAccessToken(storeId), deadline };
 
   return (
     (await syncCustomers(ctx, store.customersSyncedAt)) &&

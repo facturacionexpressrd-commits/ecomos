@@ -44,7 +44,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // The token is revoked at this point, so a sync could only fail; drop it and flag the store.
   if (topic === "app/uninstalled") {
-    await prisma.store.update({ where: { id: store.id }, data: { accessTokenEncrypted: null, status: "error" } });
+    await prisma.store.update({
+      where: { id: store.id },
+      data: {
+        accessTokenEncrypted: null,
+        refreshTokenEncrypted: null,
+        accessTokenExpiresAt: null,
+        refreshTokenExpiresAt: null,
+        status: "error",
+      },
+    });
     await prisma.webhookEvent.update({
       where: { id: webhookEvent.id },
       data: { status: "processed", processedAt: new Date() },

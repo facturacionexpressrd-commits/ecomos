@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { NextRequest, NextResponse } from "next/server";
 import { reportError } from "@/lib/alerts";
+import { getStoreAccessToken } from "@/lib/shopify/token";
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
@@ -55,7 +56,8 @@ export async function POST(req: NextRequest) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Shopify-Access-Token": store.accessTokenEncrypted!,
+          // Antes se mandaba el token CIFRADO y Shopify siempre lo rechazaba.
+          "X-Shopify-Access-Token": await getStoreAccessToken(store.id),
         },
         body: JSON.stringify({
           query: `

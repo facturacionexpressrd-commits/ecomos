@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { shopifyGraphQL } from "@/lib/shopify/client";
+import { getStoreAccessToken } from "@/lib/shopify/token";
 import { reportError } from "@/lib/alerts";
 import * as cj from "@/lib/suppliers/cj";
 
@@ -229,7 +230,7 @@ export async function sendOrderToCj(input: { storeId: string; orderId: string; u
   try {
     const data = await shopifyGraphQL<AddressResponse>(
       order.store.shopDomain,
-      decryptSecret(order.store.accessTokenEncrypted),
+      await getStoreAccessToken(order.storeId),
       ADDRESS_QUERY,
       { id: order.shopifyGid }
     );
