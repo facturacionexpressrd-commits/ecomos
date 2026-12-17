@@ -162,7 +162,7 @@ It has **no write tools**. Adding one means a capability check, an explicit user
 Verified state, not aspiration:
 
 - Three agent types exist (`campaign_manager`, `product_copy`, `performance_optimizer`). **Only `campaign_manager` has a workflow**; the other two return `"not yet implemented"` from `// TODO` branches in `src/lib/runable/executor.ts`.
-- `/api/cron/agents` exists as a route but is **not scheduled** — `vercel.json` registers one cron, `/api/cron/daily` at 06:00.
+- `/api/cron/agents` exists as a route but is **not scheduled** — `vercel.json` registers one cron, `/api/cron/daily` at 11:00 UTC (07:00 RD), so the morning brief lands at 7 AM.
 - No `RUNABLE_API_KEY` is configured, so nothing executes.
 - `src/components/agents/agents-dashboard.tsx` is **not mounted on any page**.
 - `/api/health` is a database ping returning `{ ok: true }`. It reports no queue depth, execution times or error rates.
