@@ -53,7 +53,14 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
       const decision = str(m, "decision");
       const outcome = str(m, "outcome");
       const type = str(m, "actionType") ?? "acción";
-      const label = type === "budget_update" ? "cambio de presupuesto" : type === "campaign_launch" ? "lanzamiento de campaña" : type;
+      const label =
+        type === "budget_update"
+          ? "cambio de presupuesto"
+          : type === "campaign_launch"
+            ? "lanzamiento de campaña"
+            : type === "creative_approval"
+              ? "creativo"
+              : type;
       if (outcome === "failed") return { agent: "Approval Agent", module: "Cerebro", text: `Falló al ejecutar ${label} aprobado`, status: "error" };
       if (decision === "rejected") return { agent: "Approval Agent", module: "Cerebro", text: `Rechazado: ${label}`, status: "rechazado" };
       return {
@@ -63,6 +70,8 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: "aprobado",
       };
     }
+    case "creative.submitted":
+      return { agent: "Creative Strategist", module: "Marketing", text: "Envió una idea creativa a aprobación", status: who };
     case "meta_sync_completed": {
       const errors = arr(m, "errors").length;
       const created = num(m, "campaignsCreated") ?? 0;

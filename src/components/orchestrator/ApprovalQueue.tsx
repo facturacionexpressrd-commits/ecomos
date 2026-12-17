@@ -44,11 +44,13 @@ export function ApprovalQueue({
   storeId,
   items,
   canDecide,
+  emptyText = "No hay decisiones pendientes. El trabajo nocturno propone nuevas cada mañana.",
 }: {
   title: string;
   storeId: string;
   items: PendingApproval[];
   canDecide: boolean;
+  emptyText?: string;
 }) {
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const stateOf = (id: string): RowState => rows[id] ?? { kind: "idle" };
@@ -96,9 +98,7 @@ export function ApprovalQueue({
       </header>
 
       {items.length === 0 ? (
-        <p className="px-5 py-8 text-center text-xs text-neutral-400">
-          No hay decisiones pendientes. El trabajo nocturno propone nuevas cada mañana.
-        </p>
+        <p className="px-5 py-8 text-center text-xs text-neutral-400">{emptyText}</p>
       ) : (
         <ul className="divide-y divide-neutral-100">
           {items.map((item) => {

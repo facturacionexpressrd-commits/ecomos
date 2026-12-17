@@ -48,6 +48,13 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (d) — `/dashboard/estudio-creativo` on real data: lists CreativeIdea rows (30 days), generates via the existing
+`/api/ai/creative/concepts` (ai:generate + "ideas" quota), and `POST /api/creative/submit` turns an idea into a
+`creative_approval` ApprovalAction (no executor: approving records the decision only, nothing goes to Meta; one
+approval per idea; audited as `creative.submitted`). ApprovalCenter hides confidence for creative_approval
+(confidenceScore stored as 0, not a forecast). Removed GreenLightQueue. No reviews table exists, so hooks come from
+product title/description only — the page says so.
+
 2026-12-17 (c) — Overview P&L fixed: revenue, costs and Meta spend now share one 7-day window via `buildPeriodPnl`
 (card relabelled "P&L · últimos 7 días"). `/dashboard/actividad` reads real `AuditLog` rows for the store (7 days,
 RD time, module filter via `?modulo=`), mapped by `src/lib/activity.ts` from known safe metadata fields only

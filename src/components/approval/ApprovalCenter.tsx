@@ -46,6 +46,9 @@ const ACTION_TYPE_KEYS: Record<string, MessageKey> = {
   order_fulfillment: "approvalCenter.action.order_fulfillment",
 };
 
+/** Tipos sin puntuación de confianza: son propuestas para el criterio humano, no pronósticos. */
+const NO_CONFIDENCE = new Set(["creative_approval"]);
+
 export default function ApprovalCenter({ storeId }: ApprovalCenterProps) {
   const t = useT();
   const [approvals, setApprovals] = useState<ApprovalActionItem[]>([]);
@@ -242,11 +245,13 @@ export default function ApprovalCenter({ storeId }: ApprovalCenterProps) {
                         >
                           {priorityLabel(approval.priority)}
                         </span>
-                        <span className="text-xs text-faint">
-                          {t("approvalCenter.confidentShort", {
-                            value: (approval.confidenceScore * 100).toFixed(0),
-                          })}
-                        </span>
+                        {!NO_CONFIDENCE.has(approval.actionType) && (
+                          <span className="text-xs text-faint">
+                            {t("approvalCenter.confidentShort", {
+                              value: (approval.confidenceScore * 100).toFixed(0),
+                            })}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -288,12 +293,14 @@ export default function ApprovalCenter({ storeId }: ApprovalCenterProps) {
                     {priorityLabel(selectedApproval.priority)}
                   </p>
                 </div>
-                <div className="rounded bg-white/5 p-4">
-                  <p className="text-sm text-lo">{t("approvalCenter.confidence")}</p>
-                  <p className="mt-1 text-2xl font-bold text-gold-hi">
-                    {(selectedApproval.confidenceScore * 100).toFixed(0)}%
-                  </p>
-                </div>
+                {!NO_CONFIDENCE.has(selectedApproval.actionType) && (
+                  <div className="rounded bg-white/5 p-4">
+                    <p className="text-sm text-lo">{t("approvalCenter.confidence")}</p>
+                    <p className="mt-1 text-2xl font-bold text-gold-hi">
+                      {(selectedApproval.confidenceScore * 100).toFixed(0)}%
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Reasoning */}

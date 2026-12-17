@@ -1,83 +1,136 @@
-import { PageHeader } from "@/components/dashboard/ui/PageHeader";
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/db";
+import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
+import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
 import { LiveTicker } from "@/components/orchestrator/LiveTicker";
-import { SampleBadge } from "@/components/orchestrator/SampleBadge";
-import { GreenLightQueue, type QueueItem } from "@/components/orchestrator/GreenLightQueue";
-import { Play } from "lucide-react";
+import { ApprovalQueue, type PendingApproval } from "@/components/orchestrator/ApprovalQueue";
+import { CreativeGenerator } from "@/components/creative/CreativeGenerator";
+import { SubmitIdeaButton } from "@/components/creative/SubmitIdeaButton";
 
-// Estudio Creativo: Creative Strategist, Hook, UGC y Ad Creative Agent. Toma lo que dicen los
-// clientes reales (Voz del cliente) y los hooks de la competencia, y produce ángulos, guiones UGC
-// y variaciones que esperan tu luz verde. Datos de ejemplo hasta conectar /api/ai/creative.
+// Estudio Creativo con datos reales: las ideas (CreativeIdea) que escribe Claude por producto con
+// /api/ai/creative/concepts, y su paso por la cola de aprobación como "creative_approval".
+// Aprobar un creativo solo registra la luz verde: ese tipo no tiene ejecutor, nada sale a Meta.
 
-const KPIS = [
-  { value: "2.7/3", label: "lo muestran en 3 s" },
-  { value: "57%", label: "compra por impulso" },
-  { value: "260", label: "reseñas leídas" },
-  { value: "36", label: "variaciones hoy" },
-];
+const WINDOW_DAYS = 30;
 
-const VOICE = [
-  { phrase: "Limpia el sofá en segundos", pct: 82 },
-  { phrase: "Sin repuestos ni pilas", pct: 64 },
-  { phrase: "Funciona con pelo de husky", pct: 51 },
-  { phrase: "Cabe en el cajón", pct: 33 },
-];
-
-type HookStatus = "ganador" | "probando" | "sin probar" | "bloqueado";
-const HOOK_TONE: Record<HookStatus, string> = {
-  ganador: "bg-lime-100 text-lime-800",
-  probando: "bg-sky-50 text-sky-700",
-  "sin probar": "bg-neutral-100 text-neutral-600",
-  bloqueado: "bg-red-50 text-red-700",
+type IdeaStatus = "nueva" | "esperando" | "aprobada" | "rechazada";
+const STATUS_TONE: Record<IdeaStatus, string> = {
+  nueva: "bg-neutral-100 text-neutral-600",
+  esperando: "bg-pink-50 text-pink-700",
+  aprobada: "bg-lime-100 text-lime-800",
+  rechazada: "bg-red-50 text-red-700",
 };
-const HOOKS: { text: string; status: HookStatus }[] = [
-  { text: "“Mi sofá era una cobija de pelo. Mira esto.”", status: "ganador" },
-  { text: "“Dueños de husky, esto es para ustedes.”", status: "ganador" },
-  { text: "“Una pasada. Mira el pelo en la tapa.”", status: "probando" },
-  { text: "“La herramienta de $25 que salvó mi sofá gris.”", status: "sin probar" },
-  { text: "“POV: tu perro bota pelo y no te importa.”", status: "sin probar" },
-  { text: "“Elimina el 100% del pelo garantizado.”", status: "bloqueado" },
-];
 
-const ANGLES = [
-  { name: "Rescate del sofá", note: "Antes y después en el mismo cojín", tag: "probado" },
-  { name: "Razas que botan mucho", note: "Husky, golden, pastor alemán", tag: "sin explotar" },
-  { name: "Satisfactorio / ASMR", note: "El sonido del rodillo llenándose", tag: "sin explotar" },
-  { name: "Asientos del carro", note: "Limpieza de la perrera en 1 min", tag: "sin explotar" },
-];
+const ideaIdOf = (data: unknown): string | null =>
+  data && typeof data === "object" && !Array.isArray(data) && typeof (data as { ideaId?: unknown }).ideaId === "string"
+    ? (data as { ideaId: string }).ideaId
+    : null;
 
-const SCRIPTS = [
-  {
-    title: "Rescate del sofá · 15 s",
-    beats: ["0-3 s: plano del sofá lleno de pelo", "3-8 s: tres pasadas lentas", "8-12 s: abrir la tapa, mostrar el pelo", "12-15 s: “$25, link abajo”"],
-  },
-  {
-    title: "Prueba husky · 15 s",
-    beats: ["0-2 s: “Dueños de husky…”", "2-9 s: cobija negra, pasadas rápidas", "9-15 s: reacción + oferta 2x1"],
-  },
-];
+export default async function CreativeStudioPage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
+  const { store: requestedStoreId } = await searchParams;
 
-const QUEUE: QueueItem[] = [
-  { id: "c1", title: "“Mi sofá era una cobija de pelo. Mira esto.”", meta: "Rescate del sofá · UGC 15 s · 6 variaciones", tone: "amber" },
-  { id: "c2", title: "“Una pasada. Mira el pelo en la tapa.”", meta: "Satisfactorio · 4 variaciones", tone: "sky" },
-  { id: "c3", title: "“Dueños de husky, esto es para ustedes.”", meta: "Razas · UGC 15 s · 8 variaciones", tone: "pink" },
-  { id: "c4", title: "“La herramienta de $25 que salvó mi sofá gris.”", meta: "Precio ancla · estático + video", tone: "lime" },
-  { id: "c5", title: "“POV: tu perro bota pelo y no te importa.”", meta: "Humor · 3 variaciones", tone: "violet" },
-];
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
 
-export default function CreativeStudioPage() {
+  const grants = await loadStoreAccessGrants(user.id);
+  if (grants.length === 0) redirect("/dashboard");
+
+  const storeId =
+    requestedStoreId && grants.some((g) => g.storeId === requestedStoreId) ? requestedStoreId : grants[0].storeId;
+  if (!hasCapability(grants, storeId, CAPABILITIES.storeRead)) {
+    return (
+      <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">
+        No tienes acceso a esta tienda.
+      </div>
+    );
+  }
+  const canGenerate = hasCapability(grants, storeId, CAPABILITIES.aiGenerate);
+  const canDecide = hasCapability(grants, storeId, CAPABILITIES.approvalsDecide);
+
+  const since = new Date();
+  since.setUTCDate(since.getUTCDate() - WINDOW_DAYS);
+
+  const [products, ideas, approvals] = await Promise.all([
+    prisma.product.findMany({
+      where: { storeId },
+      orderBy: { title: "asc" },
+      take: 200,
+      select: { id: true, title: true },
+    }),
+    prisma.creativeIdea.findMany({
+      where: { storeId, createdAt: { gte: since } },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      select: {
+        id: true,
+        productId: true,
+        headlineText: true,
+        headlineHook: true,
+        headlineCta: true,
+        imageConceptText: true,
+        videoConceptText: true,
+        targetAudience: true,
+        emotionalApeals: true,
+        product: { select: { title: true } },
+      },
+    }),
+    prisma.approvalAction.findMany({
+      where: { storeId, actionType: "creative_approval" },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: { id: true, title: true, description: true, priority: true, actionType: true, status: true, data: true },
+    }),
+  ]);
+
+  const statusByIdea = new Map<string, IdeaStatus>();
+  for (const a of approvals) {
+    const ideaId = ideaIdOf(a.data);
+    if (!ideaId || statusByIdea.has(ideaId)) continue;
+    statusByIdea.set(ideaId, a.status === "pending" ? "esperando" : a.status === "rejected" ? "rechazada" : "aprobada");
+  }
+
+  const queue: PendingApproval[] = approvals
+    .filter((a) => a.status === "pending")
+    .slice(0, 10)
+    .map((a) => ({
+      id: a.id,
+      title: a.title,
+      description: a.description,
+      priority: a.priority,
+      actionType: a.actionType,
+      executes: false,
+    }));
+
+  const productsWithIdeas = new Set(ideas.map((i) => i.productId)).size;
+  const approvedCount = approvals.filter((a) => a.status === "approved" || a.status === "completed").length;
+
   return (
     <div className="flex flex-col gap-6">
       <LiveTicker />
 
       <PageHeader
         eyebrow="Estudio Creativo · 4 agentes"
-        title="Hooks, guiones UGC y variaciones"
-        subtitle="Lo que dicen los clientes reales se convierte en ángulos, guiones y anuncios — y nada sale sin tu luz verde."
-        action={<SampleBadge />}
+        title="Hooks, ángulos y conceptos de video"
+        subtitle="Claude escribe ideas por producto; tú decides cuáles pasan. Aprobar aquí no publica nada en Meta."
+        action={
+          <span className="rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white">
+            Últimos {WINDOW_DAYS} días · datos reales
+          </span>
+        }
       />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {KPIS.map((k) => (
+        {[
+          { label: "Ideas generadas", value: ideas.length },
+          { label: "Productos con ideas", value: productsWithIdeas },
+          { label: "Esperando tu luz verde", value: queue.length },
+          { label: "Creativos aprobados", value: approvedCount },
+        ].map((k) => (
           <div key={k.label} className="rounded-2xl border border-neutral-200 bg-white p-4">
             <p className="font-mono text-2xl font-semibold text-neutral-900">{k.value}</p>
             <p className="mt-1 text-[11px] uppercase tracking-[0.12em] text-neutral-500">{k.label}</p>
@@ -85,92 +138,78 @@ export default function CreativeStudioPage() {
         ))}
       </section>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
-        <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Voz del cliente</p>
-          <ul className="flex flex-col gap-3">
-            {VOICE.map((v) => (
-              <li key={v.phrase}>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-neutral-700">{v.phrase}</span>
-                  <span className="font-mono text-neutral-500">{v.pct}%</span>
-                </div>
-                <div className="mt-1 h-1.5 rounded-full bg-neutral-100">
-                  <div className="h-1.5 rounded-full bg-lime-400" style={{ width: `${v.pct}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-[11px] text-neutral-400">% de reseñas que mencionan la frase.</p>
+      <CreativeGenerator storeId={storeId} products={products} canGenerate={canGenerate} />
+
+      <p className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] text-neutral-500">
+        Las ideas salen del título y la descripción del producto. Todavía no hay reseñas de clientes guardadas en EcomOS,
+        así que la “voz del cliente” no entra en estos hooks.
+      </p>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <section className="flex flex-col gap-3">
+          {ideas.length === 0 ? (
+            <EmptyState title="Aún no hay ideas">
+              Elige un producto arriba y genera las primeras 3. También puedes generarlas desde la ficha de cada producto.
+            </EmptyState>
+          ) : (
+            ideas.map((idea) => {
+              const status = statusByIdea.get(idea.id) ?? "nueva";
+              return (
+                <article key={idea.id} className="rounded-2xl border border-neutral-200 bg-white p-5">
+                  <header className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">{idea.product.title}</p>
+                      <p className="mt-1 text-base font-semibold text-neutral-900">“{idea.headlineHook}”</p>
+                      <p className="mt-0.5 text-sm text-neutral-600">{idea.headlineText}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_TONE[status]}`}>{status}</span>
+                      {status === "nueva" && <SubmitIdeaButton storeId={storeId} ideaId={idea.id} disabled={!canGenerate} />}
+                    </div>
+                  </header>
+                  <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="rounded-lg bg-neutral-50 p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">Concepto de video · UGC Agent</p>
+                      <p className="mt-1 text-xs text-neutral-700">{idea.videoConceptText}</p>
+                    </div>
+                    <div className="rounded-lg bg-neutral-50 p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">Concepto de imagen · Ad Creative Agent</p>
+                      <p className="mt-1 text-xs text-neutral-700">{idea.imageConceptText}</p>
+                    </div>
+                  </div>
+                  <footer className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px]">
+                    {idea.targetAudience && (
+                      <span className="rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-700">Público: {idea.targetAudience}</span>
+                    )}
+                    {idea.headlineCta && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">CTA: {idea.headlineCta}</span>
+                    )}
+                    {idea.emotionalApeals.map((a, i) => (
+                      <span key={`${i}-${a}`} className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">{a}</span>
+                    ))}
+                  </footer>
+                </article>
+              );
+            })
+          )}
         </section>
 
-        <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Hooks · Hook Agent</p>
-          <ul className="flex flex-col gap-2">
-            {HOOKS.map((h) => (
-              <li key={h.text} className="flex items-start justify-between gap-2 text-xs">
-                <span className="text-neutral-800">{h.text}</span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${HOOK_TONE[h.status]}`}>{h.status}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-[11px] text-neutral-400">“Bloqueado”: promesa absoluta que Meta rechaza.</p>
-        </section>
-
-        <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Ángulos · Creative Strategist</p>
-          <ul className="flex flex-col gap-2.5">
-            {ANGLES.map((a) => (
-              <li key={a.name} className="rounded-lg bg-neutral-50 p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-neutral-900">{a.name}</p>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${a.tag === "probado" ? "bg-lime-100 text-lime-800" : "bg-amber-50 text-amber-700"}`}>{a.tag}</span>
-                </div>
-                <p className="mt-0.5 text-[11px] text-neutral-500">{a.note}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Guiones UGC · UGC Agent</p>
-          <div className="flex flex-col gap-4">
-            {SCRIPTS.map((s) => (
-              <div key={s.title}>
-                <p className="text-xs font-semibold text-neutral-900">{s.title}</p>
-                <ul className="mt-1 flex flex-col gap-0.5">
-                  {s.beats.map((b) => (
-                    <li key={b} className="text-[11px] text-neutral-600">· {b}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-          <header className="mb-3 flex items-center justify-between">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Variaciones · Ad Creative Agent</p>
-            <span className="rounded-full bg-neutral-900 px-2.5 py-0.5 text-[10px] font-semibold text-lime-300">36 variaciones</span>
-          </header>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-            {Array.from({ length: 12 }, (_, i) => (
-              <div key={i} className="relative flex aspect-[9/16] items-center justify-center rounded-lg bg-gradient-to-b from-neutral-200 to-neutral-300">
-                <Play size={14} className="text-white" />
-                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 font-mono text-[9px] text-white">V{i + 1}</span>
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-[11px] text-neutral-400">Cada variación cambia hook, primer plano o música sobre el mismo guion.</p>
-        </section>
-
-        <GreenLightQueue
-          title="Cola de aprobación"
-          items={QUEUE}
-          footer="Ejemplo: estos botones no guardan nada todavía. Las aprobaciones reales están en Finanzas y en Aprobaciones."
-        />
+        <div className="flex flex-col gap-3">
+          <ApprovalQueue
+            title="Cola de aprobación · creativos"
+            storeId={storeId}
+            items={queue}
+            canDecide={canDecide}
+            emptyText="Nada esperando. Envía una idea con “Enviar a aprobación”."
+          />
+          <p className="px-1 text-[11px] text-neutral-400">
+            Lo aprobado queda registrado para lanzarlo en{" "}
+            <Link href={`/dashboard/meta/campaigns?store=${storeId}`} className="underline">
+              Campañas
+            </Link>
+            . Aquí no se publica nada.
+          </p>
+        </div>
       </div>
     </div>
   );

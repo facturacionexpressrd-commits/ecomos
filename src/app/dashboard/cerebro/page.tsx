@@ -47,7 +47,7 @@ type Step = { time: string; module: string; action: string; output: string; href
 const PROCESS: Step[] = [
   { time: "05:30", module: "Investigación", action: "Trend, Competitor y Demand Agent escanean TikTok, Meta Ad Library y Google Trends.", output: "Productos en ascenso + hooks virales de la competencia", href: "/dashboard/competitors" },
   { time: "05:50", module: "Producto y Oferta", action: "Puntúa cada candidato, calcula margen real y arma la oferta (precio, bundle, garantía).", output: "Ganadores, mantener o cortar por SKU", href: "/dashboard/products" },
-  { time: "06:10", module: "Estudio Creativo", action: "Creative Strategist, Hook y UGC Agent escriben ángulos, guiones y variaciones.", output: "36 variaciones listas para revisar", href: "/dashboard/estudio-creativo" },
+  { time: "06:10", module: "Estudio Creativo", action: "Creative Strategist, Hook y UGC Agent escriben hooks, ángulos y conceptos de video por producto.", output: "Ideas listas para enviar a la cola de aprobación", href: "/dashboard/estudio-creativo" },
   { time: "06:40", module: "Cola de aprobación", action: "Tú das luz verde a creativos, presupuestos y precios. Nada sale sin tu firma.", output: "Lo aprobado pasa a Marketing", href: "/dashboard/approvals", human: true },
   { time: "06:45", module: "Marketing", action: "Meta Ads Agent lanza los aprobados y escala lo que pasa el punto de equilibrio.", output: "Campañas en vivo dentro del límite de Spend Guard", href: "/dashboard/meta/campaigns" },
   { time: "Todo el día", module: "Operaciones", action: "Order, Fulfillment, Tracking y Returns Agent: pago → proveedor → guía → email al cliente.", output: "Órdenes procesadas; solo las excepciones llegan a ti", href: "/dashboard/operations" },

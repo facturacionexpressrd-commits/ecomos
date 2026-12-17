@@ -31,4 +31,13 @@ describe("describeActivity", () => {
     const line = describeActivity({ action: "meta_campaign_budget_updated", metadata: ["raro"], userId: "u1" });
     expect(line.text).toBe("Cambió un presupuesto");
   });
+
+  it("nombra los creativos aprobados", () => {
+    const line = describeActivity({
+      action: "approval.decided",
+      metadata: { decision: "approved", outcome: "approved_no_executor", actionType: "creative_approval" },
+      userId: "u1",
+    });
+    expect(line).toMatchObject({ status: "aprobado", text: "Aprobado: creativo" });
+  });
 });
