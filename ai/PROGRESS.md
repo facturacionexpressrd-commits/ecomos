@@ -48,6 +48,13 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-18 (n) — Risk + Intelligence (no schema change): nightly `runAnomalyChecks` (`src/lib/intelligence/`) compares
+yesterday with the previous 7-day average — sales drop / no sales, refund spike, ad-spend spike, spend with no sales,
+plus a positive sales spike — and writes `anomaly.detected` (one per type per day; read-only, never pauses anything).
+Alerts surface in Actividad (Spend Guard / Anomaly Agent), the morning brief (as problems) and El Cerebro's Alert Inbox.
+Finanzas shows a 14-day projection from the last 14 complete days (`src/lib/finance/projection.ts`), hidden when fewer
+than 3 days had sales. Not built yet: a per-store daily ad-spend cap (needs a Store column — ask first).
+
 2026-12-18 (m) — No more invented numbers on module pages: `LiveTicker` is now an async server component reading the
 store's real state (Shopify status + missing permissions, active Meta campaigns, pending approvals, open exceptions,
 7:00 job health) via `src/lib/live-status.ts` (tested). `/dashboard/operations` reads real orders/supplier

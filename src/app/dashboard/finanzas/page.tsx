@@ -8,6 +8,7 @@ import { LiveTicker } from "@/components/orchestrator/LiveTicker";
 import { ApprovalQueue, type PendingApproval } from "@/components/orchestrator/ApprovalQueue";
 import { EXECUTORS } from "@/lib/approval/decide";
 import { buildPeriodPnl, productMargins } from "@/lib/finance/period-pnl";
+import { projectNext } from "@/lib/finance/projection";
 
 // Finanzas: el brief de una página con datos reales de la tienda — qué vendió, qué costó, cuánto
 // quedó y qué decidir. Ventana fija de 7 días para ingresos, costos y pauta (la misma para todo).
@@ -45,7 +46,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   since.setUTCHours(0, 0, 0, 0);
   since.setUTCDate(since.getUTCDate() - (WINDOW_DAYS - 1));
 
-  const [store, metrics, spend, lines, latestOrder, pending, variantsMissingCost] = await Promise.all([
+  // Base de la proyección: los 14 días completos anteriores a hoy.
+  const todayStart = new Date();
+  todayStart.setUTCHours(0, 0, 0, 0);
+  const since14 = new Date(todayStart);
+  since14.setUTCDate(since14.getUTCDate() - 14);
+
+  const [store, metrics, spend, lines, latestOrder, pending, variantsMissingCost, metrics14, spend14] = await Promise.all([
     prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true } }),
     prisma.dailyFinancialMetric.findMany({
       where: { storeId, date: { gte: since } },
@@ -68,6 +75,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       select: { id: true, title: true, description: true, priority: true, actionType: true },
     }),
     prisma.productVariant.count({ where: { storeId, cost: null } }),
+    prisma.dailyFinancialMetric.findMany({
+      where: { storeId, date: { gte: since14, lt: todayStart } },
+      select: { date: true, grossRevenue: true, refunds: true, fees: true, cogs: true },
+    }),
+    prisma.metaSpendDaily.findMany({ where: { storeId, date: { gte: since14, lt: todayStart } }, select: { date: true, spend: true } }),
   ]);
 
   const currency = latestOrder?.currency ?? "USD";
@@ -101,6 +113,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     )
   );
   const unitsSold = margins.reduce((s, m) => s + m.units, 0);
+
+  const pnl14 = buildPeriodPnl(
+    metrics14.map((m) => ({
+      date: m.date,
+      grossRevenue: toNum(m.grossRevenue),
+      refunds: toNum(m.refunds),
+      fees: toNum(m.fees),
+      cogs: toNum(m.cogs),
+    })),
+    spend14.map((r) => ({ date: r.date, spend: toNum(r.spend) }))
+  );
+  const projection = projectNext(
+    pnl14.daily.map((d) => ({ revenue: d.revenue, net: d.net, adSpend: 0 })).concat([{ revenue: 0, net: 0, adSpend: pnl14.adSpend }])
+  );
 
   const nextActions: PendingApproval[] = pending
     .sort((a, b) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9))
@@ -151,6 +177,36 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 <p className="mt-1 text-[11px] uppercase tracking-[0.12em] text-neutral-500">{k.label}</p>
               </div>
             ))}
+          </section>
+
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                Próximos 14 días · proyección
+              </p>
+              <span className="text-[11px] text-neutral-400">si se mantiene el ritmo de los últimos 14 días</span>
+            </div>
+            {projection.activeDays < 3 ? (
+              <p className="mt-2 text-xs text-neutral-500">
+                Todavía hay muy pocos días con ventas ({projection.activeDays}) para proyectar con sentido.
+              </p>
+            ) : (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {[
+                  { label: "Ventas", value: projection.revenue, hint: `~${fmt(projection.avgDailyRevenue)} por día` },
+                  { label: "Pauta que vas a necesitar", value: projection.adSpend, hint: `~${fmt(projection.avgDailyAdSpend)} por día` },
+                  { label: "Utilidad neta", value: projection.net, hint: `~${fmt(projection.avgDailyNet)} por día`, net: true },
+                ].map((k) => (
+                  <div key={k.label} className="rounded-xl bg-neutral-50 p-3">
+                    <p className={`font-mono text-lg font-semibold ${k.net && k.value < 0 ? "text-red-600" : "text-neutral-900"}`}>
+                      {fmt(k.value)}
+                    </p>
+                    <p className="text-[11px] uppercase tracking-[0.12em] text-neutral-500">{k.label}</p>
+                    <p className="text-[11px] text-neutral-400">{k.hint}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {variantsMissingCost > 0 && (

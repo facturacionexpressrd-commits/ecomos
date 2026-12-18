@@ -9,6 +9,7 @@ import { reportError } from "@/lib/alerts";
 import { refreshAllCjLinks, syncCjOrders } from "@/lib/suppliers/cj-service";
 import { sendDailyBriefs } from "@/lib/brief/send";
 import { rollupOrderDays } from "@/lib/finance/order-days";
+import { runAnomalyChecks } from "@/lib/intelligence/run";
 
 const attempt = async <T>(fn: () => Promise<T>) => {
   try {
@@ -76,9 +77,17 @@ export async function runDaily() {
     return out;
   });
 
+  // Alertas del día (caída de ventas, devoluciones, pauta disparada o sin ventas), con los días ya cerrados.
+  const anomalies = await attempt(() =>
+    runAnomalyChecks(
+      stores.map((store) => ({ id: store.id, organizationId: store.organizationId })),
+      new Date()
+    )
+  );
+
   // Último paso: con todo sincronizado y las recomendaciones del día creadas, manda el brief.
   const briefs = await attempt(() => sendDailyBriefs(stores.map((store) => store.id), new Date()));
 
   // Individual CJ link failures are recorded on each link (shown on the product page), not as a job failure.
-  return { failed, stores: stores.length, shopify, drain, cjOrders, cjLinks, meta, recommendations, profitDays, briefs };
+  return { failed, stores: stores.length, shopify, drain, cjOrders, cjLinks, meta, recommendations, profitDays, anomalies, briefs };
 }
