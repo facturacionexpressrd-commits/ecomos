@@ -47,7 +47,7 @@ export function setupSteps(input: {
         input.variantsMissingCost > 0
           ? { missing: input.variantsMissingCost, total: input.variantCount }
           : undefined,
-      href: `/dashboard/products${q}`,
+      href: `/dashboard/products/costos${q}`,
       done: input.variantCount > 0 && input.variantsMissingCost === 0,
     },
     {

@@ -143,8 +143,15 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
     }
     case "supplier_link_created":
       return { agent: "Supplier Finder", module: "Operaciones", text: "Vinculó un variante con su proveedor en CJ", status: who };
-    case "variant_cost_updated":
-      return { agent: "P&L Agent", module: "Producto", text: "Actualizó el costo de un variante", status: who };
+    case "variant_cost_updated": {
+      const count = num(m, "count");
+      return {
+        agent: "P&L Agent",
+        module: "Producto",
+        text: count && count > 1 ? `Actualizó el costo de ${count} variantes` : "Actualizó el costo de un variante",
+        status: who,
+      };
+    }
     case "product_deleted": {
       const title = str(m, "title");
       return { agent: "Store Agent", module: "Producto", text: title ? `Eliminó el producto “${title}”` : "Eliminó un producto", status: who };

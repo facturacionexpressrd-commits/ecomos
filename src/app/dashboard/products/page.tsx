@@ -44,6 +44,14 @@ export default async function ProductsPage({
         eyebrow={t("products.eyebrow")}
         title={t("products.title")}
         subtitle={t("products.subtitle")}
+        action={
+          <Link
+            href={`/dashboard/products/costos?store=${storeId}`}
+            className="rounded-full bg-lime-300 px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-lime-400"
+          >
+            Cargar costos
+          </Link>
+        }
       />
 
       {products.length === 0 ? (
