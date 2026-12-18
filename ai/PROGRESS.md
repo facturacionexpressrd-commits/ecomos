@@ -48,6 +48,12 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-17 (k) — Sync survives missing Shopify permissions: `syncStoreDetailed` skips a resource Shopify denies
+(ACCESS_DENIED / "not approved to access", e.g. protected customer data not yet approved) and continues; the handler
+keeps the store connected and logs `shopify.access_denied` at most once a day (shown in Actividad / brief). When
+customers arrive for the first time, previously synced orders are re-fetched once to link them. 30 Deep's protected
+customer data request is pending the owner's Shopify account verification.
+
 2026-12-17 (j) — Shopify expiring offline tokens. Shopify rejects non-expiring tokens for apps created on/after
 2026-12-01 (and for public apps from 2027). OAuth now sends `expiring=1`; Store gained `refreshTokenEncrypted`,
 `accessTokenExpiresAt`, `refreshTokenExpiresAt` (migration `20261217000000_shopify_expiring_tokens`, applied to the

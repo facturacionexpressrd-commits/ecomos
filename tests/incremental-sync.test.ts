@@ -25,7 +25,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-const { syncStore, updatedSinceQuery } = await import("../src/lib/shopify/sync");
+const { syncStore, syncStoreDetailed, updatedSinceQuery, isAccessDenied } = await import("../src/lib/shopify/sync");
 
 const page = (key: string, updatedAts: string[], next: string | null) => ({
   [key]: {
@@ -72,5 +72,27 @@ describe("syncStore (incremental)", () => {
     expect(await syncStore("s1", Date.now() - 1)).toBe(false);
     expect(graphql).not.toHaveBeenCalled();
     expect(storeUpdates).toEqual([]);
+  });
+});
+
+describe("syncStoreDetailed (permisos faltantes)", () => {
+  const denied = new Error(
+    'Shopify GraphQL errors: [{"message":"This app is not approved to access the Customer object.","extensions":{"code":"ACCESS_DENIED"}}]'
+  );
+
+  it("salta lo que Shopify niega y sigue con productos y órdenes", async () => {
+    graphql.mockRejectedValueOnce(denied).mockResolvedValueOnce(empty("products")).mockResolvedValueOnce(empty("orders"));
+    expect(await syncStoreDetailed("s1")).toEqual({ complete: true, denied: ["customers"] });
+    expect(graphql).toHaveBeenCalledTimes(3);
+  });
+
+  it("cualquier otro error sigue deteniendo la sincronización", async () => {
+    graphql.mockRejectedValueOnce(new Error("Shopify GraphQL request failed: 500"));
+    await expect(syncStoreDetailed("s1")).rejects.toThrow("500");
+  });
+
+  it("reconoce el acceso negado", () => {
+    expect(isAccessDenied(denied)).toBe(true);
+    expect(isAccessDenied(new Error("timeout"))).toBe(false);
   });
 });

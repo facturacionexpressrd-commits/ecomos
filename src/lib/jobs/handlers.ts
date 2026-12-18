@@ -1,18 +1,23 @@
 import type { PgBoss, Job } from "pg-boss";
 import { prisma } from "@/lib/db";
-import { syncStore } from "@/lib/shopify/sync";
+import { syncStoreDetailed, type SyncResource } from "@/lib/shopify/sync";
 import { QUEUES, enqueueSyncStore, type SyncStoreJobData } from "@/lib/jobs/boss";
 
 export async function handleSyncStore([job]: Job<SyncStoreJobData>[], deadline = Infinity) {
   const { storeId } = job.data;
   const startedAt = new Date();
   let complete: boolean;
+  let denied: SyncResource[];
   try {
-    complete = await syncStore(storeId, deadline);
+    ({ complete, denied } = await syncStoreDetailed(storeId, deadline));
   } catch (err) {
     await prisma.store.update({ where: { id: storeId }, data: { status: "error" } });
     throw err;
   }
+
+  // Permisos que faltan: la tienda sigue conectada, pero queda constancia (una vez al día) en Actividad,
+  // el brief y El Cerebro para que alguien apruebe el acceso en Shopify.
+  if (denied.length > 0) await recordDeniedAccess(storeId, denied);
 
   // Out of time: progress is saved in the watermarks, so queue a follow-up that continues from there.
   // Webhooks stay "received" until a sync actually finishes.
@@ -30,6 +35,21 @@ export async function handleSyncStore([job]: Job<SyncStoreJobData>[], deadline =
   await prisma.webhookEvent.updateMany({
     where: { storeId, status: "received", receivedAt: { lte: startedAt } },
     data: { status: "processed", processedAt: new Date() },
+  });
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function recordDeniedAccess(storeId: string, denied: SyncResource[]) {
+  const since = new Date();
+  since.setTime(since.getTime() - DAY_MS);
+  const recent = await prisma.auditLog.count({
+    where: { storeId, action: "shopify.access_denied", createdAt: { gte: since } },
+  });
+  if (recent > 0) return;
+  const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { organizationId: true } });
+  await prisma.auditLog.create({
+    data: { organizationId: store.organizationId, storeId, action: "shopify.access_denied", metadata: { resources: denied } },
   });
 }
 
