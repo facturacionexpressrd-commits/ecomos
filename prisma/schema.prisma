@@ -302,7 +302,7 @@ model Store {
   customerReviews      CustomerReview[]
   voiceInsights        VoiceInsight[]
   adSpendDaily         AdSpendDaily[]
-  competitors          Competitor[]
+  trackedCompetitors   Competitor[]
   @@index([organizationId])
 }
 
