@@ -48,6 +48,12 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-18 (o) — Spend Guard cap: `Store.dailyAdSpendCap` (migration `20261218000000_store_daily_ad_spend_cap`, applied via
+Supabase). Set on Finanzas (`SpendCapForm` → `POST /api/stores/spend-cap`, campaigns:manage, audited). Nightly
+`runSpendGuard` (`src/lib/risk/`): alert `anomaly.detected` type over_cap when yesterday's Meta spend exceeds the cap,
+and proportional `budget_update` approvals (createdBy system:spend-guard) when active single-ad-set budgets sum above
+it. The budget recommender no longer proposes increases that would break the cap. Nothing is cut without approval.
+
 2026-12-18 (n) — Risk + Intelligence (no schema change): nightly `runAnomalyChecks` (`src/lib/intelligence/`) compares
 yesterday with the previous 7-day average — sales drop / no sales, refund spike, ad-spend spike, spend with no sales,
 plus a positive sales spike — and writes `anomaly.detected` (one per type per day; read-only, never pauses anything).

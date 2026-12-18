@@ -246,6 +246,9 @@ model Store {
   // Shopify's real per-transaction fees are not synced, so this is an estimate, not actuals.
   paymentFeePercent    Decimal   @default(2.9) @db.Decimal(5, 3)
   paymentFeeFixed      Decimal   @default(0.30) @db.Decimal(8, 2)
+  // Spend Guard: tope diario de pauta (moneda de la cuenta de Meta). null = sin límite.
+  // Solo alerta y propone recortes para aprobar; nunca pausa nada solo. Ver src/lib/risk/spend-cap.ts.
+  dailyAdSpendCap      Decimal?  @db.Decimal(12, 2)
   connectedAt          DateTime?
   createdAt            DateTime  @default(now())
   // Incremental-sync watermarks: the Shopify updatedAt of the last record synced, per resource.

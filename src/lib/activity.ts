@@ -70,9 +70,18 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: "aprobado",
       };
     }
+    case "risk.spend_cap_updated": {
+      const cap = num(m, "cap");
+      return {
+        agent: "Spend Guard",
+        module: "Inteligencia",
+        text: cap !== null ? `Fijó el límite diario de pauta en ${cap.toFixed(2)}` : "Quitó el límite diario de pauta",
+        status: who,
+      };
+    }
     case "anomaly.detected": {
       const type = str(m, "type") ?? "";
-      const spend = type === "spend_spike" || type === "spend_no_sales";
+      const spend = type === "spend_spike" || type === "spend_no_sales" || type === "over_cap";
       return {
         agent: spend ? "Spend Guard" : "Anomaly Agent",
         module: "Inteligencia",

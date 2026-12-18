@@ -10,6 +10,7 @@ import { refreshAllCjLinks, syncCjOrders } from "@/lib/suppliers/cj-service";
 import { sendDailyBriefs } from "@/lib/brief/send";
 import { rollupOrderDays } from "@/lib/finance/order-days";
 import { runAnomalyChecks } from "@/lib/intelligence/run";
+import { runSpendGuard } from "@/lib/risk/run";
 
 const attempt = async <T>(fn: () => Promise<T>) => {
   try {
@@ -85,9 +86,12 @@ export async function runDaily() {
     )
   );
 
+  // Spend Guard: límite diario de pauta (alerta + propuestas de recorte para aprobar).
+  const spendGuard = await attempt(() => runSpendGuard(new Date()));
+
   // Último paso: con todo sincronizado y las recomendaciones del día creadas, manda el brief.
   const briefs = await attempt(() => sendDailyBriefs(stores.map((store) => store.id), new Date()));
 
   // Individual CJ link failures are recorded on each link (shown on the product page), not as a job failure.
-  return { failed, stores: stores.length, shopify, drain, cjOrders, cjLinks, meta, recommendations, profitDays, anomalies, briefs };
+  return { failed, stores: stores.length, shopify, drain, cjOrders, cjLinks, meta, recommendations, profitDays, anomalies, spendGuard, briefs };
 }
