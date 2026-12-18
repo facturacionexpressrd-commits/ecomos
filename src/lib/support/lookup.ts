@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import type { LookupResult, OrderFacts } from "./facts";
+import { normalizePhone } from "./whatsapp";
 
 export { factsForPrompt } from "./facts";
 export type { LookupResult, OrderFacts } from "./facts";
@@ -8,15 +9,19 @@ export type { LookupResult, OrderFacts } from "./facts";
 // servidor). Devuelve solo hechos del pedido (nada de direcciones, teléfonos ni tokens) y si la
 // identidad cuadra: un número de pedido de otra persona no se comenta con quien escribe.
 
-const sameEmail = (a: string | null | undefined, b: string) => !!a && a.trim().toLowerCase() === b.trim().toLowerCase();
+const sameEmail = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+const phoneOf = (raw: unknown) => normalizePhone(raw && typeof raw === "object" ? String((raw as { phone?: unknown }).phone ?? "") : null);
 
-export async function lookupOrder(storeId: string, senderEmail: string, orderName: string | null): Promise<LookupResult> {
+/** Quién escribe: correo (email) o teléfono de WhatsApp en dígitos (sin "+"). */
+export type Sender = { email?: string | null; phone?: string | null };
+
+export async function lookupOrder(storeId: string, sender: Sender, orderName: string | null): Promise<LookupResult> {
   const select = {
     id: true,
     name: true,
     placedAt: true,
     financialStatus: true,
-    customer: { select: { email: true } },
+    customer: { select: { email: true, raw: true } },
     supplierOrders: {
       select: {
         status: true,
@@ -27,11 +32,19 @@ export async function lookupOrder(storeId: string, senderEmail: string, orderNam
 
   const order = orderName
     ? await prisma.order.findFirst({ where: { storeId, name: orderName }, select })
-    : await prisma.order.findFirst({
-        where: { storeId, customer: { email: { equals: senderEmail, mode: "insensitive" } } },
-        orderBy: { placedAt: "desc" },
-        select,
-      });
+    : sender.email
+      ? await prisma.order.findFirst({
+          where: { storeId, customer: { email: { equals: sender.email, mode: "insensitive" } } },
+          orderBy: { placedAt: "desc" },
+          select,
+        })
+      : sender.phone
+        ? await prisma.order.findFirst({
+            where: { storeId, customer: { raw: { path: ["phone"], equals: `+${sender.phone}` } } },
+            orderBy: { placedAt: "desc" },
+            select,
+          })
+        : null;
 
   if (!order) return orderName ? { kind: "not_found", orderName } : { kind: "none" };
 
@@ -42,7 +55,7 @@ export async function lookupOrder(storeId: string, senderEmail: string, orderNam
       orderName: order.name,
       placedAt: order.placedAt.toISOString().slice(0, 10),
       financialStatus: order.financialStatus,
-      verified: sameEmail(order.customer?.email, senderEmail),
+      verified: sameEmail(order.customer?.email, sender.email) || (!!sender.phone && phoneOf(order.customer?.raw) === sender.phone),
       shipments: order.supplierOrders.flatMap((so): OrderFacts["shipments"] =>
         so.fulfillments.length
           ? so.fulfillments.map((f) => ({

@@ -48,6 +48,14 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-18 (r) — WhatsApp channel for the support agent (Cloud API). Migration `20261218030000_support_whatsapp`:
+`SupportTicket.customerPhone` (customerEmail now nullable) + `WhatsAppChannel` (one per store, token encrypted via
+`src/lib/crypto.ts`). Webhook `/api/support/inbound/whatsapp`: GET verify with `WHATSAPP_VERIFY_TOKEN`, POST signed with
+`META_APP_SECRET` (X-Hub-Signature-256), store found by phone_number_id, fed to the same `ingestInbound` (one open
+thread per customer, chat-style drafts). Send enforces Meta's 24 h window (no template sending yet). Connect/disconnect
+at `/api/support/whatsapp` (store:connect; token verified against Graph before saving). Order lookup now also matches
+the customer by phone (Shopify customer sync pulls `phone`; needs protected-data approval). Tests: whatsapp.
+
 2026-12-18 (q) — Voice of Customer, Conversion agent, ad channels, competitors (one PR). Migration
 `20261218020000_voice_channels_competitors` adds `CustomerReview`, `VoiceInsight`, `AdSpendDaily`, `Competitor`,
 `CompetitorAd` (RLS on, no policies). Voz del cliente: CSV review import (`src/lib/voice/reviews.ts`, no emails stored,

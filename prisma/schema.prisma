@@ -303,6 +303,7 @@ model Store {
   voiceInsights        VoiceInsight[]
   adSpendDaily         AdSpendDaily[]
   trackedCompetitors   Competitor[]
+  whatsAppChannel      WhatsAppChannel?
   @@index([organizationId])
 }
 
@@ -1019,8 +1020,9 @@ model RunableAgentActionLog {
 model SupportTicket {
   id            String   @id @default(cuid())
   storeId       String
-  channel       String   @default("email") // email, test (mensajes de prueba: nunca se envían)
-  customerEmail String
+  channel       String   @default("email") // email, whatsapp, test (mensajes de prueba: nunca se envían)
+  customerEmail String?
+  customerPhone String? // WhatsApp: número en formato E.164 sin "+" (como lo entrega Meta)
   customerName  String?
   subject       String
   status        String   @default("open") // open, answered, closed
@@ -1036,6 +1038,7 @@ model SupportTicket {
 
   @@index([storeId, status])
   @@index([storeId, customerEmail])
+  @@index([storeId, customerPhone])
 }
 
 model SupportMessage {
@@ -1150,4 +1153,20 @@ model CompetitorAd {
 
   @@index([storeId])
   @@index([competitorId])
+}
+
+// Número de WhatsApp Business conectado a una tienda (Cloud API de Meta). El token va cifrado y
+// nunca se selecciona para el navegador. Ver src/lib/support/whatsapp.ts.
+model WhatsAppChannel {
+  id                   String   @id @default(cuid())
+  storeId              String   @unique
+  phoneNumberId        String   @unique // id del número en Meta: así el webhook encuentra la tienda
+  displayPhone         String?
+  verifiedName         String?
+  accessTokenEncrypted String
+  connectedBy          String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
 }

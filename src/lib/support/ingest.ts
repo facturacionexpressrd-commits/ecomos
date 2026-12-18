@@ -11,8 +11,10 @@ import { buildPrompt, draftReply, fallbackDraft } from "./draft";
 
 export type InboundMessage = {
   storeId: string; // ya resuelto y verificado por quien llama
-  channel: "email" | "test";
-  fromEmail: string;
+  channel: "email" | "whatsapp" | "test";
+  fromEmail: string | null;
+  /** WhatsApp: número en dígitos, sin "+". */
+  fromPhone?: string | null;
   fromName: string | null;
   subject: string;
   body: string;
@@ -34,23 +36,33 @@ export async function ingestInbound(msg: InboundMessage): Promise<{ ticketId: st
   const text = stripQuoted(msg.body) || msg.body.trim();
   const intent = classifyIntent(`${msg.subject}\n${text}`);
   const human = needsHuman(intent);
-  const lookup = await lookupOrder(store.id, msg.fromEmail, extractOrderNumber(`${msg.subject}\n${text}`));
+  const email = msg.fromEmail?.toLowerCase() ?? null;
+  const phone = msg.fromPhone ?? null;
+  if (!email && !phone) throw new Error("Mensaje sin remitente");
+  const lookup = await lookupOrder(store.id, { email, phone }, extractOrderNumber(`${msg.subject}\n${text}`));
   const orderId = lookup.kind === "found" && lookup.facts.verified ? lookup.facts.orderId : null;
 
   // Misma conversación: mismo cliente, mismo asunto base, abierta en los últimos 14 días.
   const since = new Date(Date.now() - THREAD_WINDOW_DAYS * 86_400_000);
   const recent = await prisma.supportTicket.findMany({
-    where: { storeId: store.id, customerEmail: msg.fromEmail.toLowerCase(), channel: msg.channel, updatedAt: { gte: since }, status: { not: "closed" } },
+    where: {
+      storeId: store.id,
+      ...(email ? { customerEmail: email } : { customerPhone: phone }),
+      channel: msg.channel,
+      updatedAt: { gte: since },
+      status: { not: "closed" },
+    },
     select: { id: true, subject: true, needsHuman: true },
     orderBy: { updatedAt: "desc" },
     take: 10,
   });
-  const existing = recent.find((t) => baseSubject(t.subject) === baseSubject(msg.subject));
+  // WhatsApp no tiene asunto: es una sola conversación abierta por cliente.
+  const existing = msg.channel === "whatsapp" ? recent[0] : recent.find((t) => baseSubject(t.subject) === baseSubject(msg.subject));
 
   let draft: string | null = null;
   try {
     draft = await draftReply(
-      buildPrompt({ storeName, customerName: msg.fromName, intent, needsHuman: human, message: text, facts: factsForPrompt(lookup) }),
+      buildPrompt({ storeName, customerName: msg.fromName, intent, needsHuman: human, message: text, facts: factsForPrompt(lookup), channel: msg.channel }),
     );
   } catch (err) {
     await reportError(err, { where: "support.draft", storeId: store.id });
@@ -68,7 +80,8 @@ export async function ingestInbound(msg: InboundMessage): Promise<{ ticketId: st
           data: {
             storeId: store.id,
             channel: msg.channel,
-            customerEmail: msg.fromEmail.toLowerCase(),
+            customerEmail: email,
+            customerPhone: phone,
             customerName: msg.fromName,
             subject: msg.subject.slice(0, 300) || "(sin asunto)",
             intent,

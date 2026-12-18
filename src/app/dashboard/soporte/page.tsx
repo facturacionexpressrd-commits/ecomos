@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
-import { DraftEditor, CloseTicketButton, TestMessageForm } from "@/components/support/DraftEditor";
+import { DraftEditor, CloseTicketButton, TestMessageForm, WhatsAppConnect } from "@/components/support/DraftEditor";
 import { inboundAddress } from "@/lib/support/classify";
 
 // Bandeja de soporte (Customer Service Agent). Los correos de clientes entran por Resend, el agente
@@ -57,6 +57,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       select: {
         id: true,
         customerEmail: true,
+        customerPhone: true,
         customerName: true,
         subject: true,
         status: true,
@@ -77,6 +78,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
         select: {
           id: true,
           customerEmail: true,
+          customerPhone: true,
           customerName: true,
           subject: true,
           status: true,
@@ -89,6 +91,12 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       })
     : null;
 
+  const [waChannel, canConnect] = [
+    await prisma.whatsAppChannel.findUnique({ where: { storeId }, select: { displayPhone: true, verifiedName: true } }),
+    hasCapability(grants, storeId, CAPABILITIES.storeConnect),
+  ];
+  const waReady = !!process.env.META_APP_SECRET && !!process.env.WHATSAPP_VERIFY_TOKEN;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://ecomos-omega.vercel.app";
   const domain = process.env.SUPPORT_INBOUND_DOMAIN;
   const emailReady = !!domain && !!process.env.RESEND_WEBHOOK_SECRET;
   const qs = (extra: Record<string, string>) => new URLSearchParams({ store: storeId, ...(ver ? { ver } : {}), ...extra }).toString();
@@ -98,7 +106,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       <PageHeader
         eyebrow="Atención al cliente"
         title="Bandeja de soporte"
-        subtitle={`El agente lee cada correo, busca el pedido y deja un borrador. Nada se envía sin tu clic. ${pendingDrafts} ${pendingDrafts === 1 ? "borrador espera" : "borradores esperan"} revisión.`}
+        subtitle={`El agente lee cada correo y WhatsApp, busca el pedido y deja un borrador. Nada se envía sin tu clic. ${pendingDrafts} ${pendingDrafts === 1 ? "borrador espera" : "borradores esperan"} revisión.`}
       />
 
       <div className="rounded-xl border border-neutral-200 bg-white p-4 text-sm">
@@ -113,6 +121,26 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
           </p>
         )}
       </div>
+
+      <details className="rounded-xl border border-neutral-200 bg-white p-4 text-sm" open={!waChannel && canConnect}>
+        <summary className="cursor-pointer font-medium text-neutral-900">
+          WhatsApp {waChannel ? `· conectado ${waChannel.displayPhone ?? ""}${waChannel.verifiedName ? ` (${waChannel.verifiedName})` : ""}` : "· sin conectar"}
+        </summary>
+        <div className="mt-3 space-y-3 text-neutral-700">
+          {!waReady && (
+            <p className="text-amber-800">Falta configurar en Vercel <code>WHATSAPP_VERIFY_TOKEN</code> (y <code>META_APP_SECRET</code>): sin eso Meta no puede entregar mensajes a EcomOS.</p>
+          )}
+          <ol className="list-decimal space-y-1 pl-5 text-xs text-neutral-600">
+            <li>En developers.facebook.com, en la app de Meta de EcomOS, agrega el producto WhatsApp y vincula tu número de WhatsApp Business.</li>
+            <li>
+              En WhatsApp → Configuration, pon el webhook <code>{appUrl}/api/support/inbound/whatsapp</code> con el mismo verify token de Vercel y suscríbete al campo <b>messages</b>.
+            </li>
+            <li>Crea un token permanente (usuario del sistema en Business Settings, permiso whatsapp_business_messaging) y pégalo abajo con el Phone number ID.</li>
+          </ol>
+          <p className="text-xs text-neutral-500">Por regla de Meta, solo se puede responder con texto libre dentro de las 24 h del último mensaje del cliente.</p>
+          {canConnect ? <WhatsAppConnect storeId={storeId} connected={!!waChannel} /> : <p className="text-xs text-neutral-500">Necesitas permiso de conectar la tienda para esto.</p>}
+        </div>
+      </details>
 
       <div className="flex gap-2 text-sm">
         {[
@@ -140,7 +168,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
               className={`block rounded-xl border bg-white p-3 ${t.id === selected?.id ? "border-violet-400" : "border-neutral-200"}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-sm font-medium text-neutral-900">{t.customerName ?? t.customerEmail}</p>
+                <p className="truncate text-sm font-medium text-neutral-900">{t.customerName ?? t.customerEmail ?? (t.customerPhone ? `+${t.customerPhone}` : "Cliente")}</p>
                 <span className="whitespace-nowrap text-xs text-neutral-500">{fmt(t.updatedAt)}</span>
               </div>
               <p className="truncate text-sm text-neutral-600">{t.subject}</p>
@@ -149,6 +177,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                 {t.needsHuman && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">Decide una persona</span>}
                 {t._count.messages > 0 && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-violet-700">Borrador listo</span>}
                 {t.channel === "test" && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-500">Prueba</span>}
+                {t.channel === "whatsapp" && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">WhatsApp</span>}
               </div>
             </Link>
           ))}
@@ -168,7 +197,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                 <p className="text-lg font-medium text-neutral-900">{selected.subject}</p>
                 <p className="text-sm text-neutral-600">
                   {selected.customerName ? `${selected.customerName} · ` : ""}
-                  {selected.customerEmail}
+                  {selected.customerEmail ?? (selected.customerPhone ? `WhatsApp +${selected.customerPhone}` : "")}
                   {selected.order ? ` · Pedido ${selected.order.name}` : ""}
                   {` · ${STATUS_LABEL[selected.status] ?? selected.status}`}
                 </p>
@@ -185,11 +214,11 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
 
             {selected.messages.map((m) =>
               m.status === "draft" ? (
-                <DraftEditor key={m.id} messageId={m.id} initialBody={m.body} isTest={selected.channel !== "email"} canDecide={canDecide} />
+                <DraftEditor key={m.id} messageId={m.id} initialBody={m.body} isTest={selected.channel === "test"} canDecide={canDecide} />
               ) : (
                 <div key={m.id} className={`rounded-lg p-3 text-sm ${m.direction === "inbound" ? "bg-neutral-50" : "ml-8 bg-lime-50"}`}>
                   <p className="mb-1 text-xs text-neutral-500">
-                    {m.direction === "inbound" ? "Cliente" : selected.channel === "email" ? "Enviado" : "Enviado (prueba, no salió)"} · {fmt(m.sentAt ?? m.createdAt)}
+                    {m.direction === "inbound" ? "Cliente" : selected.channel === "test" ? "Enviado (prueba, no salió)" : "Enviado"} · {fmt(m.sentAt ?? m.createdAt)}
                   </p>
                   <p className="whitespace-pre-wrap text-neutral-900">{m.body}</p>
                 </div>

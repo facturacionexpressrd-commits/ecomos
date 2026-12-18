@@ -55,7 +55,7 @@ export default async function VoicePage({ searchParams }: { searchParams: Promis
     prisma.customerReview.groupBy({ by: ["rating"], where: { storeId, rating: { not: null } }, _count: { _all: true } }),
     prisma.customerReview.count({ where: { storeId } }),
     prisma.voiceInsight.findFirst({ where: { storeId }, orderBy: { createdAt: "desc" }, select: { data: true, createdAt: true, reviewCount: true, messageCount: true } }),
-    prisma.supportMessage.count({ where: { storeId, direction: "inbound", ticket: { channel: "email" } } }),
+    prisma.supportMessage.count({ where: { storeId, direction: "inbound", ticket: { channel: { in: ["email", "whatsapp"] } } } }),
     prisma.customerReview.groupBy({ by: ["productId"], where: { storeId, productId: { not: null }, rating: { not: null } }, _avg: { rating: true }, _count: { _all: true } }),
     prisma.customerReview.findMany({ where: { storeId, rating: { lte: 2 } }, orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }], take: 5, select: { id: true, body: true, rating: true, product: { select: { title: true } } } }),
   ]);

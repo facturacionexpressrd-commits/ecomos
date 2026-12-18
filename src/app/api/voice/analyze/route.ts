@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true, organizationId: true } }),
     prisma.customerReview.findMany({ where: { storeId }, orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }], take: 150, select: { body: true, rating: true } }),
     prisma.supportMessage.findMany({
-      where: { storeId, direction: "inbound", createdAt: { gte: since }, ticket: { channel: "email" } },
+      where: { storeId, direction: "inbound", createdAt: { gte: since }, ticket: { channel: { in: ["email", "whatsapp"] } } },
       orderBy: { createdAt: "desc" },
       take: 80,
       select: { body: true },

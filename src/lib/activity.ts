@@ -113,6 +113,8 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
     }
     case "voice.analyzed":
       return { agent: "Voice of Customer Agent", module: "Marketing", text: "Analizó lo que dicen los clientes y propuso hooks", status: who };
+    case "whatsapp.connected":
+      return { agent: "Customer Service Agent", module: "Integraciones", text: "Conectó el número de WhatsApp Business", status: who };
     case "support.sent":
       return { agent: "Customer Service Agent", module: "Atención al cliente", text: "Se envió una respuesta a un cliente", status: who };
     case "anomaly.detected": {
