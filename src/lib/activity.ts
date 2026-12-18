@@ -70,6 +70,16 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: "aprobado",
       };
     }
+    case "anomaly.detected": {
+      const type = str(m, "type") ?? "";
+      const spend = type === "spend_spike" || type === "spend_no_sales";
+      return {
+        agent: spend ? "Spend Guard" : "Anomaly Agent",
+        module: "Inteligencia",
+        text: str(m, "message") ?? "Detectó algo fuera de lo normal",
+        status: str(m, "severity") === "info" ? "auto" : "error",
+      };
+    }
     case "shopify.access_denied": {
       const names: Record<string, string> = { customers: "clientes", orders: "órdenes", products: "productos" };
       const list = arr(m, "resources")

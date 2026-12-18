@@ -84,6 +84,7 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
     pendingApprovals,
     openExceptions,
     lastNightly,
+    alerts24h,
   ] = await Promise.all([
     // Conteo, no select: el token cifrado nunca sale de la base para responder esto.
     prisma.store.count({ where: { id: storeId, status: "connected", accessTokenEncrypted: { not: null } } }),
@@ -107,6 +108,14 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
       where: { storeId, action: "nightly.completed" },
       orderBy: { createdAt: "desc" },
       select: { createdAt: true, metadata: true },
+    }),
+    prisma.auditLog.count({
+      where: {
+        storeId,
+        action: "anomaly.detected",
+        createdAt: { gte: new Date(now.getTime() - 24 * 3_600_000) },
+        metadata: { path: ["severity"], equals: "alert" },
+      },
     }),
   ]);
 
@@ -166,10 +175,15 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
     },
     {
       name: "Alert Inbox",
-      line: openExceptions === 0 ? "Sin incidencias abiertas" : `${openExceptions} incidencias abiertas`,
-      ok: openExceptions === 0,
+      line:
+        openExceptions === 0 && alerts24h === 0
+          ? "Sin alertas ni incidencias"
+          : [alerts24h > 0 ? `${alerts24h} alertas hoy` : null, openExceptions > 0 ? `${openExceptions} incidencias abiertas` : null]
+              .filter(Boolean)
+              .join(" · "),
+      ok: openExceptions === 0 && alerts24h === 0,
       icon: Bell,
-      href: "/dashboard/exceptions",
+      href: alerts24h > 0 ? "/dashboard/actividad" : "/dashboard/exceptions",
     },
   ];
 

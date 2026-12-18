@@ -51,4 +51,10 @@ describe("describeActivity", () => {
     expect(line.status).toBe("error");
     expect(line.text).toContain("clientes, órdenes");
   });
+
+  it("las alertas del día son errores visibles y las buenas noticias no", () => {
+    const alert = describeActivity({ action: "anomaly.detected", metadata: { type: "spend_spike", severity: "alert", message: "La pauta se disparó" }, userId: null });
+    expect(alert).toMatchObject({ agent: "Spend Guard", status: "error", text: "La pauta se disparó" });
+    expect(describeActivity({ action: "anomaly.detected", metadata: { type: "sales_spike", severity: "info", message: "Buen día" }, userId: null }).status).toBe("auto");
+  });
 });
