@@ -119,7 +119,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="flex flex-col gap-6">
-      <LiveTicker />
+      <LiveTicker storeId={storeId} />
 
       <PageHeader
         eyebrow={`Finanzas · ${store.name}`}

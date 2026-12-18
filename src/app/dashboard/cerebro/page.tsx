@@ -184,7 +184,7 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="flex flex-col gap-6">
-      <LiveTicker />
+      <LiveTicker storeId={storeId} />
 
       <PageHeader
         eyebrow={`Orquestador · 03 · ${store.name}`}

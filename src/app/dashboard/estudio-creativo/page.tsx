@@ -111,7 +111,7 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
 
   return (
     <div className="flex flex-col gap-6">
-      <LiveTicker />
+      <LiveTicker storeId={storeId} />
 
       <PageHeader
         eyebrow="Estudio Creativo · 4 agentes"
