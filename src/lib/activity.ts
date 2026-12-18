@@ -8,6 +8,7 @@ export type ActivityModule =
   | "Cerebro"
   | "Marketing"
   | "Operaciones"
+  | "Atención al cliente"
   | "Producto"
   | "Inteligencia"
   | "Integraciones"
@@ -17,6 +18,7 @@ export const ACTIVITY_MODULES: ActivityModule[] = [
   "Cerebro",
   "Marketing",
   "Operaciones",
+  "Atención al cliente",
   "Producto",
   "Inteligencia",
   "Integraciones",
@@ -60,6 +62,8 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
             ? "lanzamiento de campaña"
             : type === "creative_approval"
               ? "creativo"
+              : type === "support_escalation"
+                ? "caso de soporte"
               : type;
       if (outcome === "failed") return { agent: "Approval Agent", module: "Cerebro", text: `Falló al ejecutar ${label} aprobado`, status: "error" };
       if (decision === "rejected") return { agent: "Approval Agent", module: "Cerebro", text: `Rechazado: ${label}`, status: "rechazado" };
@@ -79,6 +83,27 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: who,
       };
     }
+    case "support.received": {
+      const human = m.needsHuman === true;
+      const intents: Record<string, string> = {
+        where_is_my_order: "dónde está su pedido",
+        refund: "un reembolso",
+        return: "una devolución o cambio",
+        cancel: "cancelar",
+        address_change: "cambiar la dirección",
+        complaint: "una queja",
+        product_question: "una pregunta de producto",
+      };
+      const what = intents[str(m, "intent") ?? ""] ?? "un mensaje";
+      return {
+        agent: "Customer Service Agent",
+        module: "Atención al cliente",
+        text: human ? `Un cliente pide ${what}: borrador listo, lo decide una persona` : `Un cliente pregunta por ${what}: borrador listo para revisar`,
+        status: human ? "persona" : "auto",
+      };
+    }
+    case "support.sent":
+      return { agent: "Customer Service Agent", module: "Atención al cliente", text: "Se envió una respuesta a un cliente", status: who };
     case "anomaly.detected": {
       const type = str(m, "type") ?? "";
       const spend = type === "spend_spike" || type === "spend_no_sales" || type === "over_cap";

@@ -48,6 +48,17 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-18 (p) — Customer Service Agent, email first, draft mode. New tables `SupportTicket` + `SupportMessage`
+(migration `20261218010000_support_inbox`, RLS on with no policies like other tenant tables). Channel-agnostic core
+`src/lib/support/ingest.ts` (`ingestInbound`): rule-based intent (`classify.ts`), store-scoped order lookup that only
+shares status/tracking when the sender's email matches the order's customer (`lookup.ts`/`facts.ts`), Claude draft that
+may not promise refunds/returns/cancellations (`draft.ts`, fallback text without a key). Refund/return/cancel/address/
+complaint open a `support_escalation` ApprovalAction (no executor) and notify approvers. Inbound: `POST
+/api/support/inbound/resend` (svix signature via `signature.ts`, body fetched from Resend's receiving API, store from
+`soporte-<storeId>@SUPPORT_INBOUND_DOMAIN`). Send/discard/close routes require approvals:decide; send claims the draft
+first (no double send). `/dashboard/soporte` inbox with a simulated-email test (channel "test", never emailed). Needs
+env `SUPPORT_INBOUND_DOMAIN` + `RESEND_WEBHOOK_SECRET`. Tests: `tests/support.test.ts`.
+
 2026-12-18 (o) — Spend Guard cap: `Store.dailyAdSpendCap` (migration `20261218000000_store_daily_ad_spend_cap`, applied via
 Supabase). Set on Finanzas (`SpendCapForm` → `POST /api/stores/spend-cap`, campaigns:manage, audited). Nightly
 `runSpendGuard` (`src/lib/risk/`): alert `anomaly.detected` type over_cap when yesterday's Meta spend exceeds the cap,
