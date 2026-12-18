@@ -21,6 +21,8 @@ export const es = {
   "nav.brain": "El Cerebro",
   "nav.brief": "Brief de la mañana",
   "nav.support": "Bandeja de soporte",
+  "nav.adChannels": "Canales de pauta",
+  "nav.conversion": "Conversión",
   "nav.activity": "Actividad de agentes",
   "nav.creativeStudio": "Estudio creativo",
   "nav.finance": "Finanzas",

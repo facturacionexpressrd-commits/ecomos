@@ -69,3 +69,9 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
   `email.received` webhook to `/api/support/inbound/resend`; set `SUPPORT_INBOUND_DOMAIN` and `RESEND_WEBHOOK_SECRET`
   in Vercel; the store forwards its support mailbox to `soporte-<storeId>@<domain>`.
 - Next: WhatsApp channel into the same `ingestInbound`; brief/Cerebro counts of pending drafts.
+
+## Update 2026-12-18 (Voz del cliente, CRO, canales, competidores)
+- Branch `feat/voz-cro-canales-competencia` (see PROGRESS (q)). Apply migration `20261218020000_voice_channels_competitors`
+  before merge; after merge force one full product re-sync (null `productsSyncedAt`) so CRO gets descriptions/photos.
+- Next: WhatsApp support channel; TikTok/Google spend via API once the user has developer access.
+

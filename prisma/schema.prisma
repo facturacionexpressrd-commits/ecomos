@@ -299,6 +299,10 @@ model Store {
   runableAgents      RunableAgent[]
 
   supportTickets       SupportTicket[]
+  customerReviews      CustomerReview[]
+  voiceInsights        VoiceInsight[]
+  adSpendDaily         AdSpendDaily[]
+  competitors          Competitor[]
   @@index([organizationId])
 }
 
@@ -387,6 +391,7 @@ model Product {
   aiGeneratedContent ProductAICopy[]
   creativeIdeas      CreativeIdea[]
 
+  reviews            CustomerReview[]
   @@unique([storeId, shopifyGid])
 }
 
@@ -1049,4 +1054,100 @@ model SupportMessage {
 
   @@index([ticketId])
   @@index([storeId, status])
+}
+
+// Voz del cliente: reseñas importadas (CSV de Judge.me, Loox, etc.). Datos de clientes: filtrar por storeId.
+model CustomerReview {
+  id         String    @id @default(cuid())
+  storeId    String
+  productId  String? // emparejado por handle o título al importar; null si no hubo match
+  productRef String? // handle o título tal como venía en el archivo
+  source     String // judgeme, loox, csv, …
+  externalId String // id del proveedor o hash del contenido: reimportar no duplica
+  rating     Int?
+  title      String?
+  body       String
+  authorName String?
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([storeId, source, externalId])
+  @@index([storeId, productId])
+}
+
+// Análisis de Claude sobre reseñas + mensajes de soporte. Las citas se verifican contra el texto real.
+model VoiceInsight {
+  id           String   @id @default(cuid())
+  storeId      String
+  data         Json // { praise, complaints, questions, hooks } — ver src/lib/voice/analyze.ts
+  reviewCount  Int
+  messageCount Int
+  createdBy    String?
+  createdAt    DateTime @default(now())
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, createdAt])
+}
+
+// Gasto diario de pauta fuera de Meta (tiktok, google, otro). Meta sigue en MetaSpendDaily.
+// Cargado a mano o por CSV hasta que existan conexiones por API. Ver src/lib/finance/ad-spend.ts.
+model AdSpendDaily {
+  id          String   @id @default(cuid())
+  storeId     String
+  channel     String // tiktok, google, otro
+  date        DateTime @db.Date
+  spend       Decimal  @db.Decimal(12, 2)
+  conversions Int?
+  revenue     Decimal? @db.Decimal(12, 2) // ventas que reporta la plataforma (no las de Shopify)
+  source      String   @default("manual") // manual, csv
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, channel, date])
+  @@index([storeId, date])
+}
+
+// Competidores que sigue la tienda y anuncios suyos que el equipo guarda desde la biblioteca pública.
+model Competitor {
+  id           String   @id @default(cuid())
+  storeId      String
+  name         String
+  website      String?
+  facebookPage String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  store Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  ads   CompetitorAd[]
+
+  @@index([storeId])
+}
+
+model CompetitorAd {
+  id           String    @id @default(cuid())
+  storeId      String
+  competitorId String
+  platform     String    @default("meta") // meta, tiktok, google
+  adUrl        String?
+  hook         String // primera frase o texto principal del anuncio
+  offer        String?
+  format       String? // video, imagen, carrusel, ugc
+  firstSeen    DateTime? @db.Date // "activo desde" en la biblioteca: cuanto más viejo, más probable que funcione
+  stillRunning Boolean   @default(true)
+  notes        String?
+  angle        String? // clasificado por Claude
+  createdAt    DateTime  @default(now())
+
+  competitor Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@index([competitorId])
 }

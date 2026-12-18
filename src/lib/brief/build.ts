@@ -3,6 +3,7 @@
 
 import { prisma } from "@/lib/db";
 import { buildPeriodPnl } from "@/lib/finance/period-pnl";
+import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 import { describeActivity } from "@/lib/activity";
 import type { Brief } from "./summary";
 
@@ -34,10 +35,7 @@ export async function buildBrief(storeId: string, now: Date): Promise<Brief> {
       where: { storeId, date: { gte: weekStart, lt: todayStart } },
       select: { date: true, grossRevenue: true, refunds: true, fees: true, cogs: true },
     }),
-    prisma.metaSpendDaily.findMany({
-      where: { storeId, date: { gte: weekStart, lt: todayStart } },
-      select: { date: true, spend: true },
-    }),
+    loadAdSpend(storeId, { gte: weekStart, lt: todayStart }),
     prisma.approvalAction.findMany({
       where: { storeId, status: "pending" },
       orderBy: { createdAt: "desc" },

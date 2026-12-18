@@ -71,7 +71,13 @@ export function brainModules(i: BrainInput): BrainModule[] {
       reason: i.metaConnected ? "Meta conectado" : "Conecta Meta en Integraciones",
       href: "/dashboard/meta/campaigns",
     },
-    { label: "Comercio / CRO", agents: 4, state: "soon", reason: "Aún no construido en EcomOS" },
+    {
+      label: "Comercio / CRO",
+      agents: 4,
+      state: i.products > 0 ? "live" : "setup",
+      reason: i.products > 0 ? "Agente de conversión revisando el catálogo" : "Necesita productos sincronizados",
+      href: "/dashboard/conversion",
+    },
     {
       label: "Clientes",
       agents: 3,
