@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { getStoreAccessToken } from "@/lib/shopify/token";
+import { shopifyUnitCost } from "@/lib/variant-costs";
 import { shopifyGraphQL } from "@/lib/shopify/client";
 
 type PageInfo = { hasNextPage: boolean; endCursor: string | null };
@@ -22,6 +23,7 @@ const PRODUCTS_QUERY = /* GraphQL */ `
             price
             inventoryItem {
               id
+              unitCost { amount }
               inventoryLevels(first: 5) {
                 nodes {
                   location { id }
@@ -108,6 +110,8 @@ type ProductsResponse = {
           price: string;
           inventoryItem: {
             id: string;
+            /** "Cost per item" de Shopify; null si la tienda no lo cargó. */
+            unitCost: { amount: string } | null;
             inventoryLevels: {
               nodes: Array<{
                 location: { id: string };
@@ -255,6 +259,7 @@ async function syncProducts(ctx: Ctx, since: Date | null) {
       });
 
       for (const v of p.variants.nodes) {
+        const shopifyCost = shopifyUnitCost(v.inventoryItem.unitCost);
         const variant = await prisma.productVariant.upsert({
           where: { storeId_shopifyGid: { storeId, shopifyGid: v.id } },
           create: {
@@ -265,10 +270,17 @@ async function syncProducts(ctx: Ctx, since: Date | null) {
             sku: v.sku,
             title: v.title,
             price: v.price,
+            cost: shopifyCost,
             raw: v as object,
           },
           update: { inventoryItemGid: v.inventoryItem.id, sku: v.sku, title: v.title, price: v.price, raw: v as object },
         });
+
+        // El costo de Shopify solo llena un costo vacío: nunca pisa uno cargado en EcomOS (que puede
+        // incluir envío u otros gastos que Shopify no conoce).
+        if (variant.cost === null && shopifyCost !== null) {
+          await prisma.productVariant.update({ where: { id: variant.id }, data: { cost: shopifyCost } });
+        }
 
         for (const level of v.inventoryItem.inventoryLevels.nodes) {
           const available = level.quantities.find((q) => q.name === "available")?.quantity ?? 0;
