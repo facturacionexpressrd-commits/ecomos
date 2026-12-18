@@ -45,4 +45,10 @@ describe("describeActivity", () => {
     expect(describeActivity({ action: "nightly.completed", metadata: { storeOk: true, jobFailed: false }, userId: null }).status).toBe("auto");
     expect(describeActivity({ action: "nightly.completed", metadata: { storeOk: false, jobFailed: true }, userId: null }).status).toBe("error");
   });
+
+  it("los permisos faltantes de Shopify son un error legible", () => {
+    const line = describeActivity({ action: "shopify.access_denied", metadata: { resources: ["customers", "orders"] }, userId: null });
+    expect(line.status).toBe("error");
+    expect(line.text).toContain("clientes, órdenes");
+  });
 });

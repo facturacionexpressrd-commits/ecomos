@@ -415,24 +415,60 @@ async function syncOrders(ctx: Ctx, since: Date | null) {
   );
 }
 
+/** Shopify negó el acceso (p. ej. datos protegidos de clientes aún no aprobados para la app). */
+export function isAccessDenied(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /ACCESS_DENIED|not approved to access/i.test(message);
+}
+
+export type SyncResource = "customers" | "products" | "orders";
+export type SyncResult = { complete: boolean; denied: SyncResource[] };
+
 /**
  * Incremental sync: only what changed since each resource's watermark (everything on the first
- * run). Customers first (orders reference them), then products+inventory, then orders. Returns
+ * run). Customers first (orders reference them), then products+inventory, then orders. complete is
  * false if it ran out of time before finishing; the progress made so far is kept, and calling it
  * again continues from there.
+ *
+ * Un recurso que Shopify niega (permiso faltante) se salta y queda en `denied`: los demás siguen.
+ * Así una tienda nueva recibe productos aunque falte aprobar los datos protegidos de clientes.
  */
-export async function syncStore(storeId: string, deadline = Infinity): Promise<boolean> {
+export async function syncStoreDetailed(storeId: string, deadline = Infinity): Promise<SyncResult> {
   const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId } });
   if (!store.accessTokenEncrypted) throw new Error(`Store ${storeId} has no access token — connect it first`);
   // Renueva el token si vence pronto. Un token que expira dura 1 h: suficiente para una corrida con
   // plazo; una sincronización más larga sigue en un trabajo nuevo, que vuelve a pedir token.
   const ctx: Ctx = { storeId, shop: store.shopDomain, accessToken: await getStoreAccessToken(storeId), deadline };
 
-  return (
-    (await syncCustomers(ctx, store.customersSyncedAt)) &&
-    (await syncProducts(ctx, store.productsSyncedAt)) &&
-    (await syncOrders(ctx, store.ordersSyncedAt))
-  );
+  const denied: SyncResource[] = [];
+  const run = async (resource: SyncResource, sync: () => Promise<boolean>) => {
+    try {
+      return await sync();
+    } catch (err) {
+      if (!isAccessDenied(err)) throw err;
+      denied.push(resource);
+      return true;
+    }
+  };
+
+  if (!(await run("customers", () => syncCustomers(ctx, store.customersSyncedAt)))) return { complete: false, denied };
+  if (!(await run("products", () => syncProducts(ctx, store.productsSyncedAt)))) return { complete: false, denied };
+
+  // Si los clientes entran por primera vez, las órdenes ya guardadas quedaron sin cliente:
+  // se vuelven a traer todas una vez para enlazarlas.
+  let ordersSince = store.ordersSyncedAt;
+  if (store.customersSyncedAt === null && store.ordersSyncedAt !== null && !denied.includes("customers")) {
+    const now = await prisma.store.findUniqueOrThrow({ where: { id: storeId } });
+    if (now.customersSyncedAt !== null) ordersSince = null;
+  }
+  if (!(await run("orders", () => syncOrders(ctx, ordersSince)))) return { complete: false, denied };
+
+  return { complete: true, denied };
+}
+
+/** Compat: true si terminó. Ver syncStoreDetailed para saber qué recursos negó Shopify. */
+export async function syncStore(storeId: string, deadline = Infinity): Promise<boolean> {
+  return (await syncStoreDetailed(storeId, deadline)).complete;
 }
 
 /**

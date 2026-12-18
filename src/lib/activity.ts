@@ -70,6 +70,18 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: "aprobado",
       };
     }
+    case "shopify.access_denied": {
+      const names: Record<string, string> = { customers: "clientes", orders: "órdenes", products: "productos" };
+      const list = arr(m, "resources")
+        .map((r) => (typeof r === "string" ? (names[r] ?? r) : null))
+        .filter((r): r is string => !!r);
+      return {
+        agent: "Store Agent",
+        module: "Integraciones",
+        text: `Shopify no da acceso a ${list.length ? list.join(", ") : "parte de los datos"}: falta aprobar el acceso a datos de clientes en la app`,
+        status: "error",
+      };
+    }
     case "nightly.completed": {
       const ok = m.storeOk === true && m.jobFailed === false;
       return {
