@@ -48,6 +48,12 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-18 (m) — No more invented numbers on module pages: `LiveTicker` is now an async server component reading the
+store's real state (Shopify status + missing permissions, active Meta campaigns, pending approvals, open exceptions,
+7:00 job health) via `src/lib/live-status.ts` (tested). `/dashboard/operations` reads real orders/supplier
+orders/exceptions for the RD day with a 7-day fallback timeline (`src/lib/operations-day.ts`, tested); customer support
+automation is shown as not built yet. Competitors and Voz del cliente keep sample content with an explicit banner.
+
 2026-12-18 (l) — Costs: product sync reads Shopify `inventoryItem.unitCost` ("Cost per item") and fills a variant's cost
 only when EcomOS has none (never overwrites a manual cost). New bulk editor `/dashboard/products/costos` (missing-cost
 filter, per-product "same cost for all", live margin) saving through `POST /api/variants/cost/bulk` (products:manage,

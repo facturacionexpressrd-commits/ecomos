@@ -1,252 +1,275 @@
-import { PageHeader } from "@/components/dashboard/ui/PageHeader";
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/db";
+import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
+import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
 import { LiveTicker } from "@/components/orchestrator/LiveTicker";
-import {
-  CreditCard,
-  Truck,
-  Package,
-  Mail,
-  ShieldAlert,
-  CircleDot,
-  Clock,
-} from "lucide-react";
+import { buildDayEvents, isPaid, paymentLabel, startOfRdDay, supplierLabel, type DayEvent } from "@/lib/operations-day";
+import { CreditCard, Truck, ShieldAlert, MessageCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-// Phase 5 wiring: this view will read from Order events + FulfillmentException. Static sample for
-// now so the Operations module is reviewable before the event-stream wiring lands.
+// Operaciones de hoy (módulo Operaciones: Order, Fulfillment, Tracking y Returns Agent) con datos
+// reales: órdenes del día en hora de RD, envíos al proveedor, incidencias y la línea de tiempo.
+// Si hoy no pasó nada, la línea de tiempo muestra los últimos 7 días.
 
-type TimelineEvent = {
-  time: string;
-  title: string;
-  detail: string;
-  tag: "payment" | "supplier" | "tracking" | "email" | "customs";
-  status: "done" | "running" | "flagged";
-};
-
-type SupportCase = {
-  tone: "pink" | "amber" | "red" | "neutral";
-  type: string;
-  snippet: string;
-  handledBy: "agent" | "human";
-};
-
-const TAG_META: Record<TimelineEvent["tag"], { label: string; className: string; icon: LucideIcon }> = {
-  payment: { label: "Pago", className: "bg-sky-100 text-sky-700", icon: CreditCard },
+const KIND_META: Record<DayEvent["kind"], { label: string; className: string; icon: LucideIcon }> = {
+  order: { label: "Orden", className: "bg-sky-100 text-sky-700", icon: CreditCard },
   supplier: { label: "Proveedor", className: "bg-violet-100 text-violet-700", icon: Truck },
-  tracking: { label: "Rastreo", className: "bg-amber-100 text-amber-700", icon: Package },
-  email: { label: "Email", className: "bg-emerald-100 text-emerald-700", icon: Mail },
-  customs: { label: "Aduana", className: "bg-pink-100 text-pink-700", icon: ShieldAlert },
+  exception: { label: "Incidencia", className: "bg-pink-100 text-pink-700", icon: ShieldAlert },
+};
+const STATUS_DOT: Record<DayEvent["status"], string> = {
+  done: "bg-lime-400",
+  running: "bg-amber-400",
+  flagged: "bg-red-400",
 };
 
-const EVENTS: TimelineEvent[] = [
-  { time: "07:02", title: "Nueva orden #10452", detail: "Zara G. · $47 · pago verificado", tag: "payment", status: "done" },
-  { time: "07:04", title: "Enviada al proveedor", detail: "CJ · ETA tracking en 36 h", tag: "supplier", status: "done" },
-  { time: "07:36", title: "Tracking obtenido", detail: "USPS 940 010 4832 1024", tag: "tracking", status: "done" },
-  { time: "07:37", title: "Email de confirmación enviado", detail: "al cliente, con número de guía", tag: "email", status: "done" },
-  { time: "09:21", title: "Orden #10459 — pago fallido", detail: "Reintento programado · notificado al cliente", tag: "payment", status: "flagged" },
-  { time: "10:05", title: "Lote de 7 pedidos → CJ", detail: "Esperando confirmación de empaque", tag: "supplier", status: "running" },
-];
+export default async function OperationsPage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
+  const { store: requestedStoreId } = await searchParams;
 
-type DayKPI = { label: string; value: string; sub: string };
-const KPIS: DayKPI[] = [
-  { label: "Pagos verificados", value: "220", sub: "100% match" },
-  { label: "Órdenes enviadas", value: "198", sub: "22 en cola" },
-  { label: "Devoluciones cerradas", value: "22", sub: "0.9% del total" },
-  { label: "Tracking sincronizado", value: "198", sub: "USPS · CJ" },
-];
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
 
-type OrderRow = {
-  customer: string;
-  product: string;
-  cost: string;
-  status: "paid" | "shipped" | "flagged";
-};
-const ORDERS: OrderRow[] = [
-  { customer: "Jude Soul", product: "Pet Hair Remover Roller", cost: "$18.40", status: "shipped" },
-  { customer: "Chloe Rayne", product: "Mini Massage Gun", cost: "$29.50", status: "shipped" },
-  { customer: "Omari Jones", product: "Galaxy Star Projector", cost: "$12.10", status: "flagged" },
-  { customer: "Marcus Hunt", product: "Portable Blender Bottle", cost: "$9.80", status: "paid" },
-];
+  const grants = await loadStoreAccessGrants(user.id);
+  if (grants.length === 0) redirect("/dashboard");
 
-const ORDER_STATUS: Record<OrderRow["status"], { label: string; className: string }> = {
-  paid: { label: "pagado", className: "bg-sky-50 text-sky-700" },
-  shipped: { label: "enviado", className: "bg-emerald-50 text-emerald-700" },
-  flagged: { label: "revisar", className: "bg-amber-50 text-amber-700" },
-};
+  const storeId =
+    requestedStoreId && grants.some((g) => g.storeId === requestedStoreId) ? requestedStoreId : grants[0].storeId;
+  if (!hasCapability(grants, storeId, CAPABILITIES.ordersRead)) {
+    return (
+      <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">
+        No tienes acceso a los pedidos de esta tienda.
+      </div>
+    );
+  }
 
-const SUPPORT: SupportCase[] = [
-  { tone: "amber", type: "Perdido en tránsito", snippet: "“Mi paquete lleva 11 días sin moverse.”", handledBy: "agent" },
-  { tone: "red", type: "Llegó dañado", snippet: "“La caja llegó aplastada y el producto roto.”", handledBy: "human" },
-  { tone: "pink", type: "Pide reembolso", snippet: "“Ya no lo quiero, acabo de pedirlo ayer.”", handledBy: "agent" },
-  { tone: "neutral", type: "Rastreo falso", snippet: "“La guía dice entregado pero no recibí nada.”", handledBy: "human" },
-  { tone: "amber", type: "Pregunta de talla", snippet: "“¿Qué talla me recomiendas si soy mediano?”", handledBy: "agent" },
-];
+  const now = new Date();
+  const today = startOfRdDay(now);
+  const weekAgo = new Date(today);
+  weekAgo.setUTCDate(weekAgo.getUTCDate() - 7);
 
-const TONE: Record<SupportCase["tone"], string> = {
-  pink: "border-l-pink-400",
-  amber: "border-l-amber-400",
-  red: "border-l-red-400",
-  neutral: "border-l-neutral-300",
-};
+  const [todayOrders, todaySupplier, openExceptions, recentOrders, weekOrders, weekSupplier, weekExceptions, store] =
+    await Promise.all([
+      prisma.order.findMany({
+        where: { storeId, placedAt: { gte: today } },
+        select: { financialStatus: true },
+      }),
+      prisma.supplierOrder.count({ where: { storeId, createdAt: { gte: today } } }),
+      prisma.fulfillmentException.count({ where: { isResolved: false, supplierOrder: { storeId } } }),
+      prisma.order.findMany({
+        where: { storeId },
+        orderBy: { placedAt: "desc" },
+        take: 10,
+        select: {
+          id: true,
+          name: true,
+          placedAt: true,
+          totalPrice: true,
+          currency: true,
+          financialStatus: true,
+          supplierOrders: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, supplier: true } },
+          _count: { select: { lineItems: true } },
+        },
+      }),
+      prisma.order.findMany({
+        where: { storeId, placedAt: { gte: weekAgo } },
+        orderBy: { placedAt: "desc" },
+        take: 40,
+        select: { name: true, placedAt: true, totalPrice: true, currency: true, financialStatus: true },
+      }),
+      prisma.supplierOrder.findMany({
+        where: { storeId, createdAt: { gte: weekAgo } },
+        orderBy: { createdAt: "desc" },
+        take: 40,
+        select: { supplier: true, status: true, createdAt: true, submittedAt: true, order: { select: { name: true } } },
+      }),
+      prisma.fulfillmentException.findMany({
+        where: { supplierOrder: { storeId }, createdAt: { gte: weekAgo } },
+        orderBy: { createdAt: "desc" },
+        take: 40,
+        select: {
+          exceptionType: true,
+          description: true,
+          createdAt: true,
+          isResolved: true,
+          supplierOrder: { select: { order: { select: { name: true } } } },
+        },
+      }),
+      prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true } }),
+    ]);
 
-export default function OperationsPage() {
+  const money = (n: number, currency: string) =>
+    new Intl.NumberFormat("es-DO", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+
+  const events = buildDayEvents({
+    orders: weekOrders.map((o) => ({
+      name: o.name,
+      placedAt: o.placedAt,
+      total: money(o.totalPrice.toNumber(), o.currency),
+      financialStatus: o.financialStatus,
+    })),
+    supplierOrders: weekSupplier.map((s) => ({
+      orderName: s.order.name,
+      supplier: s.supplier,
+      status: s.status,
+      at: s.submittedAt ?? s.createdAt,
+    })),
+    exceptions: weekExceptions.map((e) => ({
+      orderName: e.supplierOrder.order.name,
+      type: e.exceptionType,
+      description: e.description,
+      at: e.createdAt,
+      resolved: e.isResolved,
+    })),
+  });
+  const todayEvents = events.filter((e) => e.at >= today);
+  const timeline = (todayEvents.length > 0 ? todayEvents : events).slice(0, 20);
+  const showingWeek = todayEvents.length === 0 && events.length > 0;
+
+  const paidToday = todayOrders.filter((o) => isPaid(o.financialStatus)).length;
+  const kpis = [
+    { label: "Órdenes hoy", value: todayOrders.length, sub: "desde medianoche (RD)" },
+    { label: "Pagadas", value: paidToday, sub: todayOrders.length ? `${todayOrders.length - paidToday} sin pagar` : "—" },
+    { label: "Enviadas al proveedor", value: todaySupplier, sub: "hoy" },
+    { label: "Incidencias abiertas", value: openExceptions, sub: openExceptions ? "requieren atención" : "todo en orden", alert: openExceptions > 0 },
+  ];
+
+  const fmtTime = new Intl.DateTimeFormat("es-DO", { timeZone: "America/Santo_Domingo", hour: "2-digit", minute: "2-digit", hour12: false });
+  const fmtDay = new Intl.DateTimeFormat("es-DO", { timeZone: "America/Santo_Domingo", weekday: "short", day: "numeric", month: "short" });
+  const q = `?store=${storeId}`;
+
   return (
     <div className="flex flex-col gap-6">
-      <LiveTicker />
+      <LiveTicker storeId={storeId} />
 
       <PageHeader
-        eyebrow="Operaciones"
-        title="Hoy"
-        subtitle="Órdenes, proveedor, rastreo y soporte — en vivo, hasta el cierre del día."
+        eyebrow={`Operaciones · ${store.name}`}
+        title="Operaciones de hoy"
+        subtitle="Pago → proveedor → guía → cliente. Lo que pasó hoy y lo que necesita tu atención."
         action={
-          <span className="rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white">
-            220 en cola
-          </span>
+          <Link href={`/dashboard/orders${q}`} className="rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white">
+            Ver todas las órdenes
+          </Link>
         }
       />
 
-      <section className="rounded-2xl bg-lime-300 p-6 text-neutral-950">
-        <div className="flex items-end justify-between gap-6">
-          <div>
-            <p className="font-mono text-5xl font-semibold leading-none">7:00 AM</p>
-            <p className="mt-2 text-sm font-medium">Buenos días. Todo listo.</p>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            <p className="font-mono text-4xl font-semibold leading-none">220</p>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em]">
-              órdenes para procesar hoy
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="rounded-2xl border border-neutral-200 bg-white">
-          <header className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              Línea de tiempo · hoy
-            </p>
-            <span className="text-[11px] text-neutral-400">6 eventos · 2 requieren tu ojo</span>
-          </header>
-          <ul className="divide-y divide-neutral-100">
-            {EVENTS.map((e, i) => {
-              const meta = TAG_META[e.tag];
-              const Icon = meta.icon;
-              return (
-                <li key={i} className="flex items-start gap-3 px-5 py-3">
-                  <span className="mt-0.5 w-14 shrink-0 font-mono text-[11px] text-neutral-500">
-                    {e.time}
-                  </span>
-                  <span
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${meta.className}`}
-                  >
-                    <Icon size={12} strokeWidth={2} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-neutral-900">{e.title}</p>
-                    <p className="text-xs text-neutral-500">{e.detail}</p>
-                  </div>
-                  {e.status === "flagged" ? (
-                    <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                      requiere revisión
-                    </span>
-                  ) : e.status === "running" ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
-                      <Clock size={9} /> en curso
-                    </span>
-                  ) : (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                      <CircleDot size={9} /> hecho
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <aside className="rounded-2xl border border-neutral-200 bg-white p-5">
-          <header className="mb-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              Cuando algo sale mal
-            </p>
-            <p className="mt-1 text-xs text-neutral-500">
-              Los casos de rutina se cierran solos. Lo que necesita tu criterio llega pre-diagnosticado.
-            </p>
-          </header>
-          <ul className="flex flex-col gap-2">
-            {SUPPORT.map((c, i) => (
-              <li
-                key={i}
-                className={`flex flex-col gap-1 rounded-lg border border-neutral-100 bg-neutral-50 border-l-4 p-3 ${TONE[c.tone]}`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-neutral-900">{c.type}</p>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                      c.handledBy === "agent"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-neutral-900 text-white"
-                    }`}
-                  >
-                    {c.handledBy === "agent" ? "resuelto por agente" : "necesita humano"}
-                  </span>
-                </div>
-                <p className="text-xs text-neutral-700">{c.snippet}</p>
-              </li>
-            ))}
-          </ul>
-        </aside>
-      </div>
-
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {KPIS.map((k) => (
-          <div key={k.label} className="rounded-xl border border-neutral-200 bg-white p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              {k.label}
-            </p>
-            <p className="mt-2 font-mono text-3xl font-semibold text-neutral-900">{k.value}</p>
-            <p className="mt-1 text-[11px] text-neutral-500">{k.sub}</p>
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {kpis.map((k) => (
+          <div key={k.label} className="rounded-2xl border border-neutral-200 bg-white p-4">
+            <p className={`font-mono text-2xl font-semibold ${k.alert ? "text-red-600" : "text-neutral-900"}`}>{k.value}</p>
+            <p className="mt-1 text-[11px] uppercase tracking-[0.12em] text-neutral-500">{k.label}</p>
+            <p className="text-[11px] text-neutral-400">{k.sub}</p>
           </div>
         ))}
       </section>
 
-      <section className="rounded-2xl border border-neutral-200 bg-white">
-        <header className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-            Órdenes recientes
-          </p>
-          <span className="text-[11px] text-neutral-400">última hora</span>
-        </header>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-neutral-100 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-                <th className="px-5 py-2 text-left">Cliente</th>
-                <th className="px-5 py-2 text-left">Producto</th>
-                <th className="px-5 py-2 text-right">Costo</th>
-                <th className="px-5 py-2 text-center">Estado</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {ORDERS.map((o) => {
-                const s = ORDER_STATUS[o.status];
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="rounded-2xl border border-neutral-200 bg-white">
+          <header className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
+              {showingWeek ? "Línea de tiempo · últimos 7 días" : "Línea de tiempo · hoy"}
+            </p>
+            {showingWeek && <span className="text-[11px] text-neutral-400">Hoy aún no hay movimiento</span>}
+          </header>
+          {timeline.length === 0 ? (
+            <p className="px-5 py-10 text-center text-xs text-neutral-400">
+              Sin órdenes ni envíos en los últimos 7 días. Aquí aparece cada orden, envío al proveedor e incidencia.
+            </p>
+          ) : (
+            <ol className="divide-y divide-neutral-100">
+              {timeline.map((e, i) => {
+                const meta = KIND_META[e.kind];
+                const Icon = meta.icon;
                 return (
-                  <tr key={o.customer} className="hover:bg-neutral-50">
-                    <td className="px-5 py-2.5 font-medium text-neutral-900">{o.customer}</td>
-                    <td className="px-5 py-2.5 text-neutral-700">{o.product}</td>
-                    <td className="px-5 py-2.5 text-right font-mono text-neutral-900">{o.cost}</td>
-                    <td className="px-5 py-2.5 text-center">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${s.className}`}>
-                        {s.label}
-                      </span>
-                    </td>
-                  </tr>
+                  <li key={`${e.kind}-${e.at.getTime()}-${i}`} className="flex items-start gap-3 px-5 py-2.5">
+                    <span className="mt-1 w-20 shrink-0 font-mono text-[10px] text-neutral-400">
+                      {showingWeek ? `${fmtDay.format(e.at)} ` : ""}
+                      {fmtTime.format(e.at)}
+                    </span>
+                    <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[e.status]}`} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm text-neutral-900">{e.title}</p>
+                      <p className="truncate text-xs text-neutral-500">{e.detail}</p>
+                    </div>
+                    <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.className}`}>
+                      <Icon size={10} /> {meta.label}
+                    </span>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
+            </ol>
+          )}
+        </section>
+
+        <div className="flex flex-col gap-6">
+          <section className="rounded-2xl border border-neutral-200 bg-white">
+            <header className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Últimas órdenes</p>
+              {openExceptions > 0 && (
+                <Link href={`/dashboard/exceptions${q}`} className="text-[11px] font-medium text-red-600 hover:underline">
+                  {openExceptions} incidencias →
+                </Link>
+              )}
+            </header>
+            {recentOrders.length === 0 ? (
+              <EmptyState title="Aún no hay órdenes">
+                Cuando Shopify mande órdenes (y la app tenga acceso a datos de clientes), aparecen aquí.
+              </EmptyState>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead>
+                    <tr className="text-left text-[10px] uppercase tracking-[0.12em] text-neutral-400">
+                      <th className="px-5 py-2 font-medium">Orden</th>
+                      <th className="px-3 py-2 font-medium">Cuándo</th>
+                      <th className="px-3 py-2 text-right font-medium">Total</th>
+                      <th className="px-3 py-2 font-medium">Pago</th>
+                      <th className="px-5 py-2 font-medium">Proveedor</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100">
+                    {recentOrders.map((o) => {
+                      const supplier = o.supplierOrders[0];
+                      return (
+                        <tr key={o.id}>
+                          <td className="px-5 py-2 font-medium text-neutral-900">
+                            {o.name}
+                            <span className="ml-1 text-[10px] text-neutral-400">{o._count.lineItems} art.</span>
+                          </td>
+                          <td className="px-3 py-2 text-xs text-neutral-500">{fmtDay.format(o.placedAt)}</td>
+                          <td className="px-3 py-2 text-right font-mono text-neutral-800">{money(o.totalPrice.toNumber(), o.currency)}</td>
+                          <td className="px-3 py-2 text-xs">
+                            <span className={isPaid(o.financialStatus) ? "text-emerald-700" : "text-amber-700"}>
+                              {paymentLabel(o.financialStatus)}
+                            </span>
+                          </td>
+                          <td className="px-5 py-2 text-xs text-neutral-500">
+                            {supplier ? `${supplier.supplier.toUpperCase()} · ${supplierLabel(supplier.status)}` : "sin enviar"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-dashed border-neutral-300 bg-white p-5">
+            <div className="flex items-center gap-2">
+              <MessageCircle size={14} className="text-neutral-400" />
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Atención al cliente</p>
+            </div>
+            <p className="mt-2 text-xs text-neutral-500">
+              Respuestas automáticas a “¿dónde está mi pedido?”, devoluciones y reclamos: aún no existe en EcomOS. Es el
+              siguiente paso del módulo de Operaciones.
+            </p>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

@@ -82,7 +82,7 @@ export default async function ActivityPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <LiveTicker />
+      <LiveTicker storeId={storeId} />
 
       <PageHeader
         eyebrow="Datos y Observabilidad · 06"

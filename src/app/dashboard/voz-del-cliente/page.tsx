@@ -61,6 +61,9 @@ export default function VozDelClientePage() {
   return (
     <div className="flex flex-col gap-6">
       <LiveTicker />
+      <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+        Datos de ejemplo: EcomOS aún no guarda reseñas de clientes. Esta página se llenará cuando se conecte una app de reseñas.
+      </p>
 
       <PageHeader
         eyebrow="Estudio Creativo"

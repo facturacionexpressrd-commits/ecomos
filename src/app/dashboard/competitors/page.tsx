@@ -88,6 +88,9 @@ export default function CompetitorsPage() {
   return (
     <div className="flex flex-col gap-6">
       <LiveTicker />
+      <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+        Datos de ejemplo: EcomOS aún no lee la biblioteca de anuncios de Meta ni TikTok. Estos competidores y hooks son ilustrativos.
+      </p>
 
       <PageHeader
         eyebrow="Inteligencia"
