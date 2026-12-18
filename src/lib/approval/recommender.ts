@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { increaseBreaksCap } from "@/lib/risk/spend-cap";
 import { ExecutiveAssistant, WithheldExplanationError } from "./executive-assistant";
 import { NotificationService } from "@/lib/notifications/service";
 import { CAPABILITIES } from "@/lib/auth/capabilities";
@@ -69,6 +70,11 @@ async function recommendBudgetChanges(storeId: string): Promise<number> {
       ? withConversions.reduce((s, p) => s + p.cpa!, 0) / withConversions.length
       : null;
 
+  // Spend Guard: no proponer subidas que dejen el total de presupuestos por encima del límite diario.
+  const store = await prisma.store.findUnique({ where: { id: storeId }, select: { dailyAdSpendCap: true } });
+  const cap = store?.dailyAdSpendCap ? store.dailyAdSpendCap.toNumber() : null;
+  const totalBudgetCents = perf.reduce((s, p) => s + p.currentBudgetCents, 0);
+
   let created = 0;
   for (const p of perf) {
     const alreadyPending = await prisma.approvalAction.findFirst({
@@ -88,7 +94,13 @@ async function recommendBudgetChanges(storeId: string): Promise<number> {
         spendUsd: Math.round(p.spend * 100) / 100,
       });
       created++;
-    } else if (avgCpa !== null && p.cpa !== null && p.cpa < avgCpa * UNDERPERFORM_RATIO && withConversions.length > 1) {
+    } else if (
+      avgCpa !== null &&
+      p.cpa !== null &&
+      p.cpa < avgCpa * UNDERPERFORM_RATIO &&
+      withConversions.length > 1 &&
+      !increaseBreaksCap(cap, totalBudgetCents, p.currentBudgetCents, Math.round(p.currentBudgetCents * (1 + BUDGET_STEP)))
+    ) {
       await createRecommendation(storeId, p, BUDGET_STEP, {
         reason: "below_average_cpa",
         cpaUsd: Math.round(p.cpa * 100) / 100,
@@ -189,7 +201,7 @@ async function buildExplanation(input: {
   return input.description;
 }
 
-async function notifyApprovers(storeId: string, title: string) {
+export async function notifyApprovers(storeId: string, title: string) {
   const approvers = await prisma.userStoreAccess.findMany({
     where: { storeId, role: { capabilities: { has: CAPABILITIES.approvalsDecide } } },
     select: { userId: true },

@@ -9,6 +9,7 @@ import { ApprovalQueue, type PendingApproval } from "@/components/orchestrator/A
 import { EXECUTORS } from "@/lib/approval/decide";
 import { buildPeriodPnl, productMargins } from "@/lib/finance/period-pnl";
 import { projectNext } from "@/lib/finance/projection";
+import { SpendCapForm } from "@/components/orchestrator/SpendCapForm";
 
 // Finanzas: el brief de una página con datos reales de la tienda — qué vendió, qué costó, cuánto
 // quedó y qué decidir. Ventana fija de 7 días para ingresos, costos y pauta (la misma para todo).
@@ -41,6 +42,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     );
   }
   const canDecide = hasCapability(grants, storeId, CAPABILITIES.approvalsDecide);
+  const canManageAds = hasCapability(grants, storeId, CAPABILITIES.campaignsManage);
 
   const since = new Date();
   since.setUTCHours(0, 0, 0, 0);
@@ -53,7 +55,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   since14.setUTCDate(since14.getUTCDate() - 14);
 
   const [store, metrics, spend, lines, latestOrder, pending, variantsMissingCost, metrics14, spend14] = await Promise.all([
-    prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true } }),
+    prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true, dailyAdSpendCap: true } }),
     prisma.dailyFinancialMetric.findMany({
       where: { storeId, date: { gte: since } },
       select: { date: true, grossRevenue: true, refunds: true, fees: true, cogs: true },
@@ -280,6 +282,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
         <div className="flex flex-col gap-6">
           <ApprovalQueue title="3 · Qué decidir ahora" storeId={storeId} items={nextActions} canDecide={canDecide} />
+
+          <SpendCapForm
+            storeId={storeId}
+            cap={store.dailyAdSpendCap ? store.dailyAdSpendCap.toNumber() : null}
+            canEdit={canManageAds}
+          />
 
           {margins.length > 0 && (
             <section className="rounded-2xl border border-neutral-200 bg-white">
