@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import type { LookupResult } from "./facts";
+import type { LookupResult, OrderFacts } from "./facts";
 
 export { factsForPrompt } from "./facts";
 export type { LookupResult, OrderFacts } from "./facts";
@@ -43,7 +43,7 @@ export async function lookupOrder(storeId: string, senderEmail: string, orderNam
       placedAt: order.placedAt.toISOString().slice(0, 10),
       financialStatus: order.financialStatus,
       verified: sameEmail(order.customer?.email, senderEmail),
-      shipments: order.supplierOrders.flatMap((so) =>
+      shipments: order.supplierOrders.flatMap((so): OrderFacts["shipments"] =>
         so.fulfillments.length
           ? so.fulfillments.map((f) => ({
               supplierStatus: so.status,
