@@ -8,6 +8,8 @@ import { LiveTicker } from "@/components/orchestrator/LiveTicker";
 import { ApprovalQueue, type PendingApproval } from "@/components/orchestrator/ApprovalQueue";
 import { EXECUTORS } from "@/lib/approval/decide";
 import { buildPeriodPnl, productMargins } from "@/lib/finance/period-pnl";
+import { loadAdSpend } from "@/lib/finance/load-ad-spend";
+import { spendByChannel, CHANNEL_LABEL } from "@/lib/finance/ad-spend";
 import { projectNext } from "@/lib/finance/projection";
 import { SpendCapForm } from "@/components/orchestrator/SpendCapForm";
 
@@ -60,7 +62,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       where: { storeId, date: { gte: since } },
       select: { date: true, grossRevenue: true, refunds: true, fees: true, cogs: true },
     }),
-    prisma.metaSpendDaily.findMany({ where: { storeId, date: { gte: since } }, select: { date: true, spend: true } }),
+    loadAdSpend(storeId, { gte: since }),
     prisma.orderLineItem.findMany({
       where: { storeId, order: { placedAt: { gte: since } } },
       select: {
@@ -81,7 +83,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       where: { storeId, date: { gte: since14, lt: todayStart } },
       select: { date: true, grossRevenue: true, refunds: true, fees: true, cogs: true },
     }),
-    prisma.metaSpendDaily.findMany({ where: { storeId, date: { gte: since14, lt: todayStart } }, select: { date: true, spend: true } }),
+    loadAdSpend(storeId, { gte: since14, lt: todayStart }),
   ]);
 
   const currency = latestOrder?.currency ?? "USD";
@@ -137,10 +139,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   const costs = [
     { label: "Costo de producto", value: pnl.cogs },
-    { label: "Pauta (Meta)", value: pnl.adSpend },
+    { label: "Pauta (todos los canales)", value: pnl.adSpend },
     { label: "Comisiones de pago", value: pnl.fees },
     { label: "Devoluciones", value: pnl.refunds },
   ];
+  const channels = spendByChannel(spend.map((s) => ({ channel: s.channel, spend: toNum(s.spend) })));
   const maxCost = Math.max(1, ...costs.map((c) => c.value));
   const maxDaily = Math.max(1, ...pnl.daily.map((d) => Math.abs(d.net)));
   const hasData = metrics.length > 0 || spend.length > 0;
@@ -276,7 +279,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 {pnl.marginPct !== null && <span className="text-[11px] text-neutral-400">{pnl.marginPct}% margen</span>}
               </span>
             </div>
-            <p className="text-[11px] text-neutral-400">La pauta se toma en la moneda de la cuenta de Meta.</p>
+            <p className="text-[11px] text-neutral-400">
+              {channels.length > 0 ? `Pauta por canal: ${channels.map((c) => `${CHANNEL_LABEL[c.channel] ?? c.channel} ${fmt(c.spend)}`).join(" · ")}. ` : ""}
+              La pauta se toma en la moneda de cada cuenta. Carga TikTok y Google en{" "}
+              <Link href={`/dashboard/canales?store=${storeId}`} className="underline">Canales de pauta</Link>.
+            </p>
           </section>
         )}
 

@@ -23,6 +23,8 @@ export const en: Record<keyof typeof es, string> = {
   "nav.brain": "The Brain",
   "nav.brief": "Morning brief",
   "nav.support": "Support inbox",
+  "nav.adChannels": "Ad channels",
+  "nav.conversion": "Conversion",
   "nav.activity": "Agent activity",
   "nav.creativeStudio": "Creative studio",
   "nav.finance": "Finance",

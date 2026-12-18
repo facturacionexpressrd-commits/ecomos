@@ -14,6 +14,11 @@ const PRODUCTS_QUERY = /* GraphQL */ `
         updatedAt
         title
         status
+        handle
+        onlineStoreUrl
+        descriptionHtml
+        seo { title description }
+        mediaCount { count }
         featuredMedia { preview { image { url } } }
         variants(first: 30) {
           nodes {
@@ -21,6 +26,7 @@ const PRODUCTS_QUERY = /* GraphQL */ `
             sku
             title
             price
+            compareAtPrice
             inventoryItem {
               id
               unitCost { amount }
@@ -101,6 +107,12 @@ type ProductsResponse = {
       updatedAt: string;
       title: string;
       status: string;
+      // Para el agente de conversión (src/lib/cro/checks.ts); viven en Product.raw.
+      handle?: string;
+      onlineStoreUrl?: string | null;
+      descriptionHtml?: string;
+      seo?: { title: string | null; description: string | null };
+      mediaCount?: { count: number } | null;
       featuredMedia: { preview: { image: { url: string } | null } | null } | null;
       variants: {
         nodes: Array<{
@@ -108,6 +120,7 @@ type ProductsResponse = {
           sku: string | null;
           title: string | null;
           price: string;
+          compareAtPrice?: string | null;
           inventoryItem: {
             id: string;
             /** "Cost per item" de Shopify; null si la tienda no lo cargó. */

@@ -102,6 +102,17 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: human ? "persona" : "auto",
       };
     }
+    case "ad_spend.imported": {
+      const days = num(m, "days");
+      const ch: Record<string, string> = { tiktok: "TikTok", google: "Google Ads", otro: "otro canal" };
+      return { agent: "Media Buyer Agent", module: "Marketing", text: `Cargó ${days ?? "varios"} ${days === 1 ? "día" : "días"} de pauta de ${ch[str(m, "channel") ?? ""] ?? "otro canal"}`, status: who };
+    }
+    case "reviews.imported": {
+      const n = num(m, "count");
+      return { agent: "Voice of Customer Agent", module: "Marketing", text: `Importó ${n ?? "varias"} ${n === 1 ? "reseña" : "reseñas"}`, status: who };
+    }
+    case "voice.analyzed":
+      return { agent: "Voice of Customer Agent", module: "Marketing", text: "Analizó lo que dicen los clientes y propuso hooks", status: who };
     case "support.sent":
       return { agent: "Customer Service Agent", module: "Atención al cliente", text: "Se envió una respuesta a un cliente", status: who };
     case "anomaly.detected": {

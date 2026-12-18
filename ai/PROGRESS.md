@@ -48,6 +48,19 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-18 (q) — Voice of Customer, Conversion agent, ad channels, competitors (one PR). Migration
+`20261218020000_voice_channels_competitors` adds `CustomerReview`, `VoiceInsight`, `AdSpendDaily`, `Competitor`,
+`CompetitorAd` (RLS on, no policies). Voz del cliente: CSV review import (`src/lib/voice/reviews.ts`, no emails stored,
+dedupe by store+source+id/hash) + Claude theme/hook analysis over reviews and support messages with quotes verified
+verbatim (`src/lib/voice/analyze.ts`). `/dashboard/conversion`: rule-based CRO checks (`src/lib/cro/checks.ts`) on
+description, media, SEO, stock, margin, compare-at, 30-day sales; product sync now also pulls handle, descriptionHtml,
+seo, mediaCount, compareAtPrice into `raw` (existing products need one full product re-sync). `/dashboard/canales`:
+TikTok/Google/other spend by hand or CSV (`src/lib/finance/ad-spend.ts`); `loadAdSpend` (`load-ad-spend.ts`) feeds
+overview, Finanzas and the brief P&L with all channels; Spend Guard and spend anomalies stay Meta-only. Competitors:
+real tracker with public Ad Library / Google Transparency links (Meta's API only covers EU-delivered commercial ads),
+saved ads, days running, Claude angle classification (`src/lib/competitors/links.ts`). Cerebro: CRO module live.
+Tests: cro, voice, support.
+
 2026-12-18 (p) — Customer Service Agent, email first, draft mode. New tables `SupportTicket` + `SupportMessage`
 (migration `20261218010000_support_inbox`, RLS on with no policies like other tenant tables). Channel-agnostic core
 `src/lib/support/ingest.ts` (`ingestInbound`): rule-based intent (`classify.ts`), store-scoped order lookup that only

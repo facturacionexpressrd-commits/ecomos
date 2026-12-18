@@ -14,6 +14,7 @@ import { NextActions, type NextAction } from "@/components/orchestrator/NextActi
 import { AgentTerminal, type AgentRunLine } from "@/components/orchestrator/AgentTerminal";
 import { getT } from "@/lib/i18n/server";
 import { buildPeriodPnl } from "@/lib/finance/period-pnl";
+import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 
 const toNum = (d: { toNumber: () => number } | null | undefined) => (d ? d.toNumber() : 0);
 
@@ -92,10 +93,7 @@ export default async function OrchestratorPage({
       where: { storeId, date: { gte: since7 } },
       orderBy: { date: "asc" },
     }),
-    prisma.metaSpendDaily.findMany({
-      where: { storeId, date: { gte: since7 } },
-      select: { date: true, spend: true },
-    }),
+    loadAdSpend(storeId, { gte: since7 }),
     prisma.orderLineItem.findMany({
       where: { storeId, order: { placedAt: { gte: since7 } } },
       select: {
@@ -144,7 +142,7 @@ export default async function OrchestratorPage({
 
   const costs: PnLLine[] = [
     { label: "Producto y COGS", value: cogsCost, tone: "cost" },
-    { label: "Gasto en pauta (Meta)", value: adSpend, tone: "cost" },
+    { label: "Gasto en pauta", value: adSpend, tone: "cost" },
     { label: "Comisiones de pago", value: feesCost, tone: "cost" },
     { label: "Devoluciones", value: refundsCost, tone: "cost" },
   ];

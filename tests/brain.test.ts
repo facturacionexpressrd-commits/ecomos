@@ -22,7 +22,7 @@ describe("brainModules", () => {
   it("una tienda vacía no muestra nada en vivo", () => {
     const states = brainModules(empty).map((m) => m.state);
     expect(states).not.toContain("live");
-    expect(states.filter((s) => s === "soon")).toHaveLength(2);
+    expect(states.filter((s) => s === "soon")).toHaveLength(1);
     expect(brainModules(empty)).toHaveLength(12);
   });
 
