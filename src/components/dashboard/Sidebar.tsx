@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { NAV_GROUPS, TONE_BG, isActive } from "@/components/dashboard/nav";
 import { useT } from "@/lib/i18n/client";
 
@@ -9,7 +9,10 @@ import { useT } from "@/lib/i18n/client";
     Lives outside data-theme="light" visually by hardcoding its own dark palette. */
 export default function Sidebar() {
   const pathname = usePathname();
+  const store = useSearchParams().get("store");
   const t = useT();
+  // La tienda elegida viaja en ?store: cada enlace la conserva para no volver a la primera tienda.
+  const withStore = (href: string) => (store && href.startsWith("/dashboard") ? `${href}?store=${encodeURIComponent(store)}` : href);
 
   return (
     <aside className="fixed inset-y-3 left-3 z-30 hidden w-56 flex-col rounded-2xl bg-neutral-950 text-neutral-200 shadow-xl lg:flex">
@@ -35,7 +38,7 @@ export default function Sidebar() {
                 return (
                   <li key={href}>
                     <Link
-                      href={href}
+                      href={withStore(href)}
                       aria-current={active ? "page" : undefined}
                       className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors ${
                         active

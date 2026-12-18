@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { NAV_LINKS, isActive } from "@/components/dashboard/nav";
 import { useT } from "@/lib/i18n/client";
 
 export default function MobileTopBar() {
   const pathname = usePathname();
+  const store = useSearchParams().get("store");
   const t = useT();
 
   return (
@@ -16,7 +17,7 @@ export default function MobileTopBar() {
         return (
           <Link
             key={href}
-            href={href}
+            href={store && href.startsWith("/dashboard") ? `${href}?store=${encodeURIComponent(store)}` : href}
             className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs whitespace-nowrap transition-colors ${
               active ? "bg-neutral-900 font-medium text-white" : "text-neutral-500 hover:bg-neutral-100"
             }`}

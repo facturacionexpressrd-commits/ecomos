@@ -47,6 +47,9 @@ export function hasCapability(
 export async function loadStoreAccessGrants(userId: string): Promise<StoreAccessGrant[]> {
   const access = await prisma.userStoreAccess.findMany({
     where: { userId },
+    // Mismo orden que el selector de tiendas (por nombre): sin ?store, la página y el selector
+    // muestran la misma tienda. Solo cambia el orden, no qué tiendas ni qué permisos.
+    orderBy: { store: { name: "asc" } },
     select: { storeId: true, role: { select: { capabilities: true } } },
   });
 
