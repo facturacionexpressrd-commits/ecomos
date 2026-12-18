@@ -41,13 +41,14 @@ const ACTION_TYPE_KEYS: Record<string, MessageKey> = {
   budget_update: "approvalCenter.action.budget_update",
   price_adjustment: "approvalCenter.action.price_adjustment",
   creative_approval: "approvalCenter.action.creative_approval",
+  support_escalation: "approvalCenter.action.support_escalation",
   campaign_launch: "approvalCenter.action.campaign_launch",
   product_publish: "approvalCenter.action.product_publish",
   order_fulfillment: "approvalCenter.action.order_fulfillment",
 };
 
 /** Tipos sin puntuación de confianza: son propuestas para el criterio humano, no pronósticos. */
-const NO_CONFIDENCE = new Set(["creative_approval"]);
+const NO_CONFIDENCE = new Set(["creative_approval", "support_escalation"]);
 
 export default function ApprovalCenter({ storeId }: ApprovalCenterProps) {
   const t = useT();
@@ -175,6 +176,8 @@ export default function ApprovalCenter({ storeId }: ApprovalCenterProps) {
         return "💵";
       case "creative_approval":
         return "🎨";
+      case "support_escalation":
+        return "💬";
       case "campaign_launch":
         return "🚀";
       case "product_publish":

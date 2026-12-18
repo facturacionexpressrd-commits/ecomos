@@ -298,6 +298,7 @@ model Store {
 
   runableAgents      RunableAgent[]
 
+  supportTickets       SupportTicket[]
   @@index([organizationId])
 }
 
@@ -643,6 +644,7 @@ model Order {
   transactions       FinancialTransaction[]
   supplierOrders     SupplierOrder[]
 
+  supportTickets     SupportTicket[]
   @@unique([storeId, shopifyGid])
   @@index([storeId, placedAt])
 }
@@ -1005,4 +1007,46 @@ model RunableAgentActionLog {
   @@index([agentId, createdAt])
   @@index([agentId, actionType])
   @@index([targetId])
+}
+
+// Bandeja de soporte: una conversación con un cliente (email primero; WhatsApp después).
+// Datos personales del cliente: siempre filtrar por storeId. Ver src/lib/support/.
+model SupportTicket {
+  id            String   @id @default(cuid())
+  storeId       String
+  channel       String   @default("email") // email, test (mensajes de prueba: nunca se envían)
+  customerEmail String
+  customerName  String?
+  subject       String
+  status        String   @default("open") // open, answered, closed
+  intent        String? // where_is_my_order, return, refund, cancel, address_change, complaint, product_question, other
+  needsHuman    Boolean  @default(false) // dinero o algo que el agente no debe decidir
+  orderId       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  store    Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  order    Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  messages SupportMessage[]
+
+  @@index([storeId, status])
+  @@index([storeId, customerEmail])
+}
+
+model SupportMessage {
+  id         String    @id @default(cuid())
+  ticketId   String
+  storeId    String
+  direction  String // inbound, outbound
+  status     String // received, draft, sent, discarded
+  body       String
+  providerId String?   @unique // id de Resend (o test:…): una entrega repetida no duplica
+  sentAt     DateTime?
+  sentBy     String? // userId de quien aprobó el envío
+  createdAt  DateTime  @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@index([storeId, status])
 }

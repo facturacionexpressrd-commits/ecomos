@@ -62,3 +62,10 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
 - Agent configs must respect multi-tenant isolation (RLS enforced on `ai_agents` table)
 - Runable API credentials stored encrypted in Supabase
 - Published configs are immutable; only draft configs can be modified
+
+## Update 2026-12-18 (Customer Service Agent)
+- Branch `feat/soporte`: email support agent in draft mode (see PROGRESS (p)). Nothing is sent without a human click.
+- To go live: apply migration `20261218010000_support_inbox`; in Resend get the receiving domain, add an
+  `email.received` webhook to `/api/support/inbound/resend`; set `SUPPORT_INBOUND_DOMAIN` and `RESEND_WEBHOOK_SECRET`
+  in Vercel; the store forwards its support mailbox to `soporte-<storeId>@<domain>`.
+- Next: WhatsApp channel into the same `ingestInbound`; brief/Cerebro counts of pending drafts.

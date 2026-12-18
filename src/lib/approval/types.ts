@@ -3,6 +3,7 @@ export type ApprovalActionType =
   | "budget_update"
   | "price_adjustment"
   | "creative_approval"
+  | "support_escalation"
   | "campaign_launch"
   | "product_publish"
   | "order_fulfillment";
