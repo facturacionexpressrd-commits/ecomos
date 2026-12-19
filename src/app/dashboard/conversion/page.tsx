@@ -1,23 +1,16 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
-import { checkProduct, rankProducts, type CroSeverity } from "@/lib/cro/checks";
+import type { CroSeverity } from "@/lib/cro/checks";
+import { loadCroResults } from "@/lib/cro/load";
 
 // Store Conversion Agent: revisa cada producto (descripción, fotos, SEO, inventario, margen, ventas
 // de 30 días) y ordena qué arreglar primero. Solo datos que EcomOS tiene; sesiones y carritos
 // abandonados no se inventan. Arreglar el copy se hace en la ficha del producto (generador de IA).
 
 const SEV_TONE: Record<CroSeverity, string> = { alta: "bg-red-50 text-red-700", media: "bg-amber-50 text-amber-800", baja: "bg-neutral-100 text-neutral-600" };
-const toNum = (d: { toNumber: () => number } | null | undefined) => (d ? d.toNumber() : null);
-const compareAt = (raw: unknown): number | null => {
-  const v = raw && typeof raw === "object" ? (raw as { compareAtPrice?: unknown }).compareAtPrice : null;
-  const n = typeof v === "string" || typeof v === "number" ? Number(v) : NaN;
-  return Number.isFinite(n) && n > 0 ? n : null;
-};
-
 export default async function ConversionPage({ searchParams }: { searchParams: Promise<{ store?: string; todos?: string }> }) {
   const { store: requestedStoreId, todos } = await searchParams;
   const supabase = await createClient();
@@ -32,50 +25,7 @@ export default async function ConversionPage({ searchParams }: { searchParams: P
     return <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">No tienes acceso a esta tienda.</div>;
   }
 
-  const since = new Date();
-  since.setUTCDate(since.getUTCDate() - 30);
-
-  const [products, sold] = await Promise.all([
-    prisma.product.findMany({
-      where: { storeId, NOT: { status: "ARCHIVED" } },
-      take: 300,
-      select: {
-        id: true,
-        title: true,
-        status: true,
-        raw: true,
-        variants: { select: { id: true, price: true, cost: true, raw: true, inventoryLevels: { select: { available: true } } } },
-      },
-    }),
-    prisma.orderLineItem.groupBy({
-      by: ["variantId"],
-      where: { storeId, variantId: { not: null }, order: { placedAt: { gte: since } } },
-      _sum: { quantity: true },
-    }),
-  ]);
-  const soldByVariant = new Map(sold.map((s) => [s.variantId, s._sum.quantity ?? 0]));
-
-  const results = rankProducts(
-    products.map((p) => {
-      const unitsSold30d = p.variants.reduce((s, v) => s + (soldByVariant.get(v.id) ?? 0), 0);
-      return {
-        ...checkProduct({
-          id: p.id,
-          title: p.title,
-          status: p.status,
-          raw: p.raw,
-          unitsSold30d,
-          variants: p.variants.map((v) => ({
-            price: toNum(v.price),
-            cost: toNum(v.cost),
-            compareAtPrice: compareAt(v.raw),
-            available: v.inventoryLevels.length ? v.inventoryLevels.reduce((s, l) => s + l.available, 0) : null,
-          })),
-        }),
-        unitsSold30d,
-      };
-    }),
-  );
+  const results = await loadCroResults(storeId);
 
   const withIssues = results.filter((r) => r.findings.length > 0);
   const shown = todos ? results : withIssues;

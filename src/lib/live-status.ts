@@ -46,7 +46,7 @@ export function tickerItems(i: TickerInput): TickerItem[] {
   );
 
   if (!i.nightly) items.push({ tone: "amber", label: "Trabajo de las 7:00 · sin corridas aún" });
-  else if (i.nightly.hoursAgo > 36) items.push({ tone: "red", label: `Trabajo de las 7:00 · no corre hace ${i.nightly.hoursAgo} h` });
+  else if (i.nightly.hoursAgo > 26) items.push({ tone: "red", label: `Trabajo de las 7:00 · no corre hace ${i.nightly.hoursAgo} h` });
   else items.push(i.nightly.ok ? { tone: "lime", label: "Trabajo de las 7:00 · sin fallas" } : { tone: "red", label: "Trabajo de las 7:00 · con fallas" });
 
   return items;

@@ -6,6 +6,9 @@ import { buildPeriodPnl } from "@/lib/finance/period-pnl";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 import { describeActivity } from "@/lib/activity";
 import type { Brief } from "./summary";
+import { loadCroResults } from "@/lib/cro/load";
+import { spendByChannel } from "@/lib/finance/ad-spend";
+import type { VoiceInsightData } from "@/lib/voice/analyze";
 
 const toNum = (d: { toNumber: () => number } | null | undefined) => (d ? d.toNumber() : 0);
 const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -52,6 +55,15 @@ export async function buildBrief(storeId: string, now: Date): Promise<Brief> {
     prisma.fulfillmentException.count({ where: { isResolved: false, supplierOrder: { storeId } } }),
     prisma.order.findFirst({ where: { storeId }, orderBy: { placedAt: "desc" }, select: { currency: true } }),
   ]);
+  const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+  const [drafts, draftsHuman, cro, voice] = await Promise.all([
+    prisma.supportMessage.count({ where: { storeId, status: "draft" } }),
+    prisma.supportMessage.count({ where: { storeId, status: "draft", ticket: { needsHuman: true } } }),
+    loadCroResults(storeId, now),
+    prisma.voiceInsight.findFirst({ where: { storeId, createdAt: { gte: weekAgo } }, orderBy: { createdAt: "desc" }, select: { data: true } }),
+  ]);
+  const seriousProducts = cro.filter((r) => r.findings.some((f) => f.severity === "alta"));
+  const voiceData = voice?.data as VoiceInsightData | undefined;
 
   const currency = orders[0]?.currency ?? latestOrder?.currency ?? "USD";
 
@@ -105,5 +117,9 @@ export async function buildBrief(storeId: string, now: Date): Promise<Brief> {
     },
     problems: Array.from(new Set(problems)).slice(0, 5),
     openExceptions,
+    support: { drafts, needsHuman: draftsHuman },
+    conversion: { serious: seriousProducts.length, worst: seriousProducts[0] ? { title: seriousProducts[0].title, score: seriousProducts[0].score } : null },
+    spendByChannel: spendByChannel(spend.map((s) => ({ channel: s.channel, spend: toNum(s.spend) }))),
+    voice: voiceData ? { summary: voiceData.summary, topComplaint: voiceData.complaints?.[0]?.theme ?? null } : null,
   };
 }

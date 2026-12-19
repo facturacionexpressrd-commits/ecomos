@@ -7,6 +7,7 @@ import { ApprovalQueue } from "@/components/orchestrator/ApprovalQueue";
 import { EXECUTORS } from "@/lib/approval/decide";
 import { buildBrief } from "@/lib/brief/build";
 import { briefSummary } from "@/lib/brief/summary";
+import { CHANNEL_LABEL } from "@/lib/finance/ad-spend";
 
 // Brief de la mañana: la página de una sola hoja que cierra cada día — qué vendió ayer, cuánto
 // quedó en 7 días, qué se rompió y qué espera tu firma. El trabajo nocturno manda el mismo resumen
@@ -130,8 +131,34 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
         )}
       </section>
 
+      <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">4 · Clientes y tienda</p>
+        <ul className="mt-2 flex flex-col gap-1.5 text-xs text-neutral-700">
+          <li>
+            <Link href={`/dashboard/soporte${q}`} className="underline">Bandeja de soporte</Link>:{" "}
+            {brief.support.drafts === 0
+              ? "sin respuestas pendientes."
+              : `${brief.support.drafts} ${brief.support.drafts === 1 ? "borrador espera" : "borradores esperan"} tu revisión${brief.support.needsHuman ? ` (${brief.support.needsHuman} los decide una persona)` : ""}.`}
+          </li>
+          <li>
+            <Link href={`/dashboard/conversion${q}`} className="underline">Conversión</Link>:{" "}
+            {brief.conversion.serious === 0
+              ? "ningún producto con problemas graves."
+              : `${brief.conversion.serious} ${brief.conversion.serious === 1 ? "producto con problemas graves" : "productos con problemas graves"}${brief.conversion.worst ? ` · peor: ${brief.conversion.worst.title} (${brief.conversion.worst.score}/100)` : ""}.`}
+          </li>
+          <li>
+            <Link href={`/dashboard/canales${q}`} className="underline">Pauta 7 días</Link>:{" "}
+            {brief.spendByChannel.length === 0 ? "sin pauta registrada." : brief.spendByChannel.map((c) => `${CHANNEL_LABEL[c.channel] ?? c.channel} ${fmt(c.spend)}`).join(" · ")}
+          </li>
+          <li>
+            <Link href={`/dashboard/voz-del-cliente${q}`} className="underline">Voz del cliente</Link>:{" "}
+            {brief.voice ? brief.voice.summary || "análisis listo." : "sin análisis esta semana."}
+          </li>
+        </ul>
+      </section>
+
       <ApprovalQueue
-        title="4 · Qué decidir ahora"
+        title="5 · Qué decidir ahora"
         storeId={storeId}
         items={brief.pending.items.map((a) => ({ ...a, executes: a.actionType in EXECUTORS }))}
         canDecide={canDecide}

@@ -48,6 +48,14 @@ Runable API integration (agent execution layer):
 - No approval queue yet for high-budget decisions (manual review required)
 
 ## Last Updated
+2026-12-19 (s) — QA pass + brief/Cerebro wiring. Brief (`src/lib/brief/*`) now carries support drafts (and how many
+need a human), serious CRO problems + worst product (`src/lib/cro/load.ts`, shared with /dashboard/conversion), 7-day spend
+by channel and the latest Voice-of-Customer complaint; pending support drafts alone wake the brief. Cerebro: Riesgo is live
+when a daily spend cap is set; Clientes counts support conversations and reviews; Inteligencia counts tracked competitors;
+Marketing counts TikTok/Google spend. Nightly "stale" threshold 36 h → 26 h (Cerebro + ticker) so one missed 7:00 run shows.
+WhatsApp connect fields no longer trigger the browser password manager. Found: the 2026-12-19 11:00 UTC cron did not run
+(no `nightly.completed`); the Vercel team "ranser" shows Overdue — likely cause, unconfirmed.
+
 2026-12-18 (r) — WhatsApp channel for the support agent (Cloud API). Migration `20261218030000_support_whatsapp`:
 `SupportTicket.customerPhone` (customerEmail now nullable) + `WhatsAppChannel` (one per store, token encrypted via
 `src/lib/crypto.ts`). Webhook `/api/support/inbound/whatsapp`: GET verify with `WHATSAPP_VERIFY_TOKEN`, POST signed with

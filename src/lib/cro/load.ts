@@ -1,0 +1,58 @@
+import { prisma } from "@/lib/db";
+import { checkProduct, rankProducts } from "./checks";
+
+// Carga el catálogo de una tienda y lo pasa por las reglas de conversión. Lo usan la página de
+// Conversión y el brief de la mañana, para que ambos cuenten lo mismo.
+
+const toNum = (d: { toNumber: () => number } | null | undefined) => (d ? d.toNumber() : null);
+const compareAt = (raw: unknown): number | null => {
+  const v = raw && typeof raw === "object" ? (raw as { compareAtPrice?: unknown }).compareAtPrice : null;
+  const n = typeof v === "string" || typeof v === "number" ? Number(v) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+
+export async function loadCroResults(storeId: string, now: Date = new Date()) {
+  const since = new Date(now);
+  since.setUTCDate(since.getUTCDate() - 30);
+  const [products, sold] = await Promise.all([
+    prisma.product.findMany({
+      where: { storeId, NOT: { status: "ARCHIVED" } },
+      take: 300,
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        raw: true,
+        variants: { select: { id: true, price: true, cost: true, raw: true, inventoryLevels: { select: { available: true } } } },
+      },
+    }),
+    prisma.orderLineItem.groupBy({
+      by: ["variantId"],
+      where: { storeId, variantId: { not: null }, order: { placedAt: { gte: since } } },
+      _sum: { quantity: true },
+    }),
+  ]);
+  const soldByVariant = new Map(sold.map((s) => [s.variantId, s._sum.quantity ?? 0]));
+
+  return rankProducts(
+    products.map((p) => {
+      const unitsSold30d = p.variants.reduce((s, v) => s + (soldByVariant.get(v.id) ?? 0), 0);
+      return {
+        ...checkProduct({
+          id: p.id,
+          title: p.title,
+          status: p.status,
+          raw: p.raw,
+          unitsSold30d,
+          variants: p.variants.map((v) => ({
+            price: toNum(v.price),
+            cost: toNum(v.cost),
+            compareAtPrice: compareAt(v.raw),
+            available: v.inventoryLevels.length ? v.inventoryLevels.reduce((s, l) => s + l.available, 0) : null,
+          })),
+        }),
+        unitsSold30d,
+      };
+    }),
+  );
+}

@@ -11,6 +11,10 @@ const base: Brief = {
   pending: { count: 0, items: [] },
   problems: [],
   openExceptions: 0,
+  support: { drafts: 0, needsHuman: 0 },
+  conversion: { serious: 0, worst: null },
+  spendByChannel: [],
+  voice: null,
 };
 
 describe("isQuiet", () => {
@@ -49,3 +53,31 @@ describe("briefSummary", () => {
     expect(s.lines).toContain("1 problema en las últimas 24 h.");
   });
 });
+
+describe("brief con los módulos nuevos", () => {
+  it("un borrador de soporte basta para mandarlo y encabeza si no hay decisiones", () => {
+    const b = { ...base, support: { drafts: 2, needsHuman: 1 } };
+    expect(isQuiet(b)).toBe(false);
+    const s = briefSummary(b, fmt);
+    expect(s.title).toBe("Brief de 30 Deep: 2 clientes esperan respuesta");
+    expect(s.lines).toContain("2 respuestas a clientes esperan tu revisión (1 con reembolso, devolución o queja).");
+  });
+  it("menciona conversión, pauta fuera de Meta y la queja principal", () => {
+    const s = briefSummary(
+      {
+        ...base,
+        conversion: { serious: 3, worst: { title: "Carnival Tee", score: 29 } },
+        spendByChannel: [{ channel: "meta", spend: 50 }, { channel: "tiktok", spend: 20 }],
+        voice: { summary: "x", topComplaint: "envío lento" },
+      },
+      fmt,
+    );
+    expect(s.lines).toContain("3 productos tienen problemas graves de conversión; el peor: Carnival Tee (29/100).");
+    expect(s.lines).toContain("Pauta 7 días fuera de Meta: TikTok $20.");
+    expect(s.lines).toContain("Lo que más se quejan los clientes: envío lento.");
+  });
+  it("conversión sola no despierta el brief", () => {
+    expect(isQuiet({ ...base, conversion: { serious: 5, worst: null } })).toBe(true);
+  });
+});
+
