@@ -15,7 +15,7 @@ export async function authorizeTicket(ticketId: string) {
 
   const ticket = await prisma.supportTicket.findUnique({
     where: { id: ticketId },
-    select: { id: true, storeId: true, channel: true, customerEmail: true, subject: true, store: { select: { organizationId: true, name: true } } },
+    select: { id: true, storeId: true, channel: true, customerEmail: true, customerPhone: true, subject: true, store: { select: { organizationId: true, name: true } } },
   });
   if (!ticket) return { error: "Not found", status: 404 } as const;
 

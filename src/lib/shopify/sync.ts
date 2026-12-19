@@ -48,7 +48,7 @@ const CUSTOMERS_QUERY = /* GraphQL */ `
   query Customers($cursor: String, $query: String) {
     customers(first: 50, after: $cursor, sortKey: UPDATED_AT, query: $query) {
       pageInfo { hasNextPage endCursor }
-      nodes { id updatedAt email displayName }
+      nodes { id updatedAt email displayName phone }
     }
   }
 `;
@@ -141,7 +141,7 @@ type ProductsResponse = {
 type CustomersResponse = {
   customers: {
     pageInfo: PageInfo;
-    nodes: Array<{ id: string; updatedAt: string; email: string | null; displayName: string | null }>;
+    nodes: Array<{ id: string; updatedAt: string; email: string | null; displayName: string | null; phone?: string | null }>;
   };
 };
 

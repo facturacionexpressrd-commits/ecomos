@@ -75,3 +75,9 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
   before merge; after merge force one full product re-sync (null `productsSyncedAt`) so CRO gets descriptions/photos.
 - Next: WhatsApp support channel; TikTok/Google spend via API once the user has developer access.
 
+## Update 2026-12-18 (WhatsApp support channel)
+- Branch `feat/soporte-whatsapp` (PROGRESS (r)). To go live: apply migration; set `WHATSAPP_VERIFY_TOKEN` in Vercel;
+  add WhatsApp to the EcomOS Meta app, point its webhook at `/api/support/inbound/whatsapp`, subscribe to `messages`;
+  connect the number in the Support inbox with Phone number ID + permanent system-user token.
+- Not built: template messages (replies after 24 h).
+

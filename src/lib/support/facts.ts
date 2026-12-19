@@ -20,11 +20,11 @@ export type LookupResult =
  * un pedido con ese número y que hay que verificar: ni estado ni rastreo.
  */
 export function factsForPrompt(result: LookupResult): string {
-  if (result.kind === "none") return "No se encontró ningún pedido asociado a este correo ni un número de pedido en el mensaje.";
+  if (result.kind === "none") return "No se encontró ningún pedido asociado a quien escribe ni un número de pedido en el mensaje.";
   if (result.kind === "not_found") return `El cliente menciona el pedido ${result.orderName}, pero no existe en la tienda.`;
   const f = result.facts;
   if (!f.verified) {
-    return `Existe un pedido ${f.orderName}, pero el correo de quien escribe no coincide con el del cliente del pedido. No compartas estado ni rastreo: pide que escriba desde el correo de la compra.`;
+    return `Existe un pedido ${f.orderName}, pero el correo o teléfono de quien escribe no coincide con el del cliente del pedido. No compartas estado ni rastreo: pide que escriba desde el correo o el teléfono de la compra.`;
   }
   const lines = [`Pedido ${f.orderName}, hecho el ${f.placedAt}. Estado de pago: ${f.financialStatus ?? "desconocido"}.`];
   if (!f.shipments.length) lines.push("Aún no hay pedido al proveedor ni envío registrado.");

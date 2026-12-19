@@ -132,3 +132,43 @@ export function TestMessageForm({ storeId }: { storeId: string }) {
     </form>
   );
 }
+
+// Conecta el número de WhatsApp Business. El token se envía una vez al servidor, que lo verifica
+// con Meta y lo guarda cifrado; nunca vuelve al navegador.
+export function WhatsAppConnect({ storeId, connected }: { storeId: string; connected: boolean }) {
+  const router = useRouter();
+  const [phoneNumberId, setPhoneNumberId] = useState("");
+  const [accessToken, setAccessToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function call(method: "POST" | "DELETE", payload: Record<string, unknown>) {
+    setBusy(true);
+    setMsg(null);
+    const res = await fetch("/api/support/whatsapp", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const data = (await res.json().catch(() => ({}))) as { error?: string; displayPhone?: string };
+    setBusy(false);
+    if (!res.ok) return setMsg({ ok: false, text: data.error ?? "No se pudo completar" });
+    setMsg({ ok: true, text: method === "POST" ? `Conectado ${data.displayPhone ?? ""}` : "Desconectado" });
+    setAccessToken("");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="grid gap-2 sm:grid-cols-3">
+        <input value={phoneNumberId} onChange={(e) => setPhoneNumberId(e.target.value)} placeholder="Phone number ID" inputMode="numeric" className="rounded-md border border-neutral-200 bg-white p-2 text-sm" />
+        <input value={accessToken} onChange={(e) => setAccessToken(e.target.value)} type="password" autoComplete="off" placeholder="Token de acceso permanente" className="rounded-md border border-neutral-200 bg-white p-2 text-sm" />
+        <button disabled={busy || !phoneNumberId || !accessToken} onClick={() => call("POST", { storeId, phoneNumberId, accessToken })} className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
+          {busy ? "Verificando…" : connected ? "Reemplazar número" : "Conectar WhatsApp"}
+        </button>
+      </div>
+      {connected && (
+        <button disabled={busy} onClick={() => call("DELETE", { storeId })} className="text-xs text-neutral-500 hover:text-red-600">
+          Desconectar WhatsApp
+        </button>
+      )}
+      {msg && <p className={`text-sm ${msg.ok ? "text-lime-800" : "text-red-600"}`}>{msg.text}</p>}
+    </div>
+  );
+}
