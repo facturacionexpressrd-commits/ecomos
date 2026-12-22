@@ -5,7 +5,6 @@ import {
   Boxes,
   Megaphone,
   Users,
-  LineChart,
   Plug,
   TriangleAlert,
   Users2,
@@ -61,7 +60,6 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard/finanzas", labelKey: "nav.finance", icon: Wallet, tone: "emerald" },
   { href: "/dashboard/agents", labelKey: "nav.agents", icon: Bot, tone: "pink" },
   { href: "/dashboard/customers", labelKey: "nav.customers", icon: Users, tone: "pink" },
-  { href: "/dashboard/analytics", labelKey: "nav.analytics", icon: LineChart, tone: "slate" },
   { href: "/dashboard/team", labelKey: "nav.team", icon: Users2, tone: "slate" },
   { href: "/billing", labelKey: "nav.billing", icon: CreditCard, tone: "slate" },
 ];

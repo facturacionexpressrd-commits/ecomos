@@ -54,7 +54,7 @@ export function ModuleHub() {
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-lime-300 px-3 py-1 text-xs font-semibold text-neutral-950">
-          12 agentes
+          12 módulos
         </span>
       </div>
 

@@ -181,3 +181,8 @@ bounded Claude tool-use loop, chat UI with source labels and data-processing not
 
 - "Qué hacer ahora" lee las `ApprovalAction` pendientes; "Actividad reciente" lee `AuditLog`.
 - Se quitó el contador fijo "12 agentes en línea" del menú.
+
+## Enlaces e inventario
+
+- Variantes sin seguimiento de inventario en Shopify ya no guardan nivel (no salen como agotadas).
+- Se quitó el enlace a `/dashboard/analytics` (la página no existe).
