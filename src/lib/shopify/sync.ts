@@ -29,6 +29,7 @@ const PRODUCTS_QUERY = /* GraphQL */ `
             compareAtPrice
             inventoryItem {
               id
+              tracked
               unitCost { amount }
               inventoryLevels(first: 5) {
                 nodes {
@@ -123,6 +124,8 @@ type ProductsResponse = {
           compareAtPrice?: string | null;
           inventoryItem: {
             id: string;
+            /** false = Shopify no cuenta existencias de este variante. */
+            tracked: boolean;
             /** "Cost per item" de Shopify; null si la tienda no lo cargó. */
             unitCost: { amount: string } | null;
             inventoryLevels: {
@@ -293,6 +296,13 @@ async function syncProducts(ctx: Ctx, since: Date | null) {
         // incluir envío u otros gastos que Shopify no conoce).
         if (variant.cost === null && shopifyCost !== null) {
           await prisma.productVariant.update({ where: { id: variant.id }, data: { cost: shopifyCost } });
+        }
+
+        // Sin seguimiento de inventario, Shopify reporta 0 disponibles aunque se pueda vender:
+        // no se guarda nivel, para que no salga como agotado.
+        if (!v.inventoryItem.tracked) {
+          await prisma.inventoryLevel.deleteMany({ where: { storeId, variantId: variant.id } });
+          continue;
         }
 
         for (const level of v.inventoryItem.inventoryLevels.nodes) {
