@@ -176,3 +176,8 @@ OrderLineItem × variant cost (flags missing costs), and pending ApprovalAction 
 bounded Claude tool-use loop, chat UI with source labels and data-processing notice. No migration.
 
 2026-10-01 — Agent configuration added to AGENTS.md; Runable orchestration framework documented; GitHub updated.
+
+## Orquestador sin datos de muestra
+
+- "Qué hacer ahora" lee las `ApprovalAction` pendientes; "Actividad reciente" lee `AuditLog`.
+- Se quitó el contador fijo "12 agentes en línea" del menú.

@@ -63,15 +63,6 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      <div className="border-t border-neutral-900 px-4 py-3">
-        <div className="flex items-center gap-2 text-[11px] text-neutral-400">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lime-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-lime-400" />
-          </span>
-          12 agentes en línea
-        </div>
-      </div>
     </aside>
   );
 }

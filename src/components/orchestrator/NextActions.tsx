@@ -1,12 +1,21 @@
+import Link from "next/link";
+
 export type NextAction = {
   id: string;
   rank: number;
   title: string;
   rationale: string;
-  impactEstimate?: string;
 };
 
-export function NextActions({ actions }: { actions: NextAction[] }) {
+export function NextActions({
+  actions,
+  total,
+  storeId,
+}: {
+  actions: NextAction[];
+  total: number;
+  storeId: string;
+}) {
   return (
     <section className="rounded-2xl border border-neutral-200 bg-white p-5">
       <header className="mb-3 flex items-center justify-between">
@@ -14,7 +23,7 @@ export function NextActions({ actions }: { actions: NextAction[] }) {
           Qué hacer ahora
         </p>
         <span className="text-[11px] text-neutral-400">
-          Jev · {actions.length} propuestas
+          {total} {total === 1 ? "pendiente" : "pendientes"}
         </span>
       </header>
 
@@ -36,19 +45,14 @@ export function NextActions({ actions }: { actions: NextAction[] }) {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-neutral-900">{a.title}</p>
                   <p className="mt-0.5 text-xs text-neutral-600">{a.rationale}</p>
-                  {a.impactEstimate && (
-                    <p className="mt-1 font-mono text-[11px] text-emerald-700">
-                      {a.impactEstimate}
-                    </p>
-                  )}
                 </div>
               </div>
-              <button
-                type="button"
+              <Link
+                href={`/dashboard/approvals?store=${storeId}`}
                 className="shrink-0 rounded-lg bg-lime-300 px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-lime-400"
               >
-                Aprobar
-              </button>
+                Revisar
+              </Link>
             </li>
           ))
         )}
