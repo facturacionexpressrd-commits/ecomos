@@ -13,6 +13,7 @@ import { DailyPnL, type BestSeller, type PnLLine } from "@/components/orchestrat
 import { NextActions, type NextAction } from "@/components/orchestrator/NextActions";
 import { AgentTerminal, type AgentRunLine } from "@/components/orchestrator/AgentTerminal";
 import { getT } from "@/lib/i18n/server";
+import { describeActivity } from "@/lib/activity";
 import { buildPeriodPnl } from "@/lib/finance/period-pnl";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 
@@ -80,6 +81,9 @@ export default async function OrchestratorPage({
     variantCount,
     variantsMissingCost,
     metaAccount,
+    pendingApprovals,
+    pendingCount,
+    activity,
   ] = await Promise.all([
     prisma.store.findUniqueOrThrow({
       where: { id: storeId },
@@ -107,6 +111,19 @@ export default async function OrchestratorPage({
     prisma.productVariant.count({ where: { storeId } }),
     prisma.productVariant.count({ where: { storeId, cost: null } }),
     prisma.metaAccount.findFirst({ where: { storeId, ...ACTIVE_META }, select: { id: true } }),
+    prisma.approvalAction.findMany({
+      where: { storeId, status: "pending" },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { id: true, title: true, executiveExplanation: true },
+    }),
+    prisma.approvalAction.count({ where: { storeId, status: "pending" } }),
+    prisma.auditLog.findMany({
+      where: { storeId },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: { action: true, metadata: true, userId: true, createdAt: true },
+    }),
   ]);
 
   const steps = setupSteps({
@@ -162,37 +179,30 @@ export default async function OrchestratorPage({
     .sort((a, b) => b.orders - a.orders)
     .slice(0, 4);
 
-  // Phase 3-4 wiring: Jev's typed judgments + persisted NextAction / AgentRun tables land in the
-  // next wave. Until then surface a representative queue so the Orchestrator view is complete.
-  const nextActions: NextAction[] = [
-    {
-      id: "1",
-      rank: 1,
-      title: "Escalar “Couch rescue” a $900/día",
-      rationale: "ROAS 2.3× sostenido 7 días. Margen por orden $18.",
-      impactEstimate: "+$1,100/sem · confianza 0.78",
-    },
-    {
-      id: "2",
-      rank: 2,
-      title: "Pausar “Galaxy Star Projector”",
-      rationale: "Pierde $4/orden tras devoluciones las últimas 72 h.",
-      impactEstimate: "−$220/día en pérdidas",
-    },
-    {
-      id: "3",
-      rank: 3,
-      title: "Probar ángulo “satisfying empty”",
-      rationale: "Hook con mayor retención en competidores esta semana.",
-    },
-  ];
+  const nextActions: NextAction[] = pendingApprovals.map((a, i) => ({
+    id: a.id,
+    rank: i + 1,
+    title: a.title,
+    rationale: a.executiveExplanation,
+  }));
 
-  const agentLines: AgentRunLine[] = [
-    { agent: "Spend Guard", tone: "lime", action: "revisó presupuestos", detail: "4 campañas · todo dentro de límite", cost: "0.02¢" },
-    { agent: "Compliance", tone: "sky", action: "revisó 3 anuncios", detail: "0 bloqueados" },
-    { agent: "P&L", tone: "amber", action: "cerró libros del día", detail: `net profit ${netProfit.toFixed(0)}` },
-    { agent: "Attribution", tone: "pink", action: "casó órdenes a ads", detail: "14 de 14 enlazadas" },
-  ];
+  const fmtWhen = new Intl.DateTimeFormat("es-DO", {
+    timeZone: "America/Santo_Domingo",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const agentLines: AgentRunLine[] = activity.map((row) => {
+    const line = describeActivity(row);
+    return {
+      agent: line.agent,
+      tone: line.status === "error" ? "red" : "lime",
+      action: line.text,
+      detail: fmtWhen.format(row.createdAt),
+    };
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -213,7 +223,7 @@ export default async function OrchestratorPage({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex flex-col gap-6">
-          <NextActions actions={nextActions} />
+          <NextActions actions={nextActions} total={pendingCount} storeId={storeId} />
           <AgentTerminal lines={agentLines} />
         </div>
         <DailyPnL
