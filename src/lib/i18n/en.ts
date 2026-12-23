@@ -1619,6 +1619,7 @@ export const en: Record<keyof typeof es, string> = {
   "arch.data": "Data and observability",
   "arch.you": "You · Approvals",
   "arch.spend": "every money spend",
+  "arch.scale": "You · Scale or Kill",
   "arch.sku": "SKU decisions",
   "arch.customers": "Your customers",
   "arch.results": "receive the results",

@@ -1621,6 +1621,7 @@ export const es = {
   "arch.data": "Datos y observabilidad",
   "arch.you": "Tú · Aprobaciones",
   "arch.spend": "cada gasto de dinero",
+  "arch.scale": "Tú · Scale or Kill",
   "arch.sku": "decisiones de SKU",
   "arch.customers": "Tus clientes",
   "arch.results": "reciben los resultados",

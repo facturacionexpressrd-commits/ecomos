@@ -327,7 +327,7 @@ export default async function ArquitecturaPage() {
               <p className="mt-1 text-[10px] text-neutral-400">{t("arch.spend")}</p>
             </div>
             <div className="rounded-lg border border-neutral-900 bg-neutral-900 p-3 text-white">
-              <p className="text-[11px] font-semibold">Tú · Scale or Kill</p>
+              <p className="text-[11px] font-semibold">{t("arch.scale")}</p>
               <p className="mt-1 text-[10px] text-neutral-400">{t("arch.sku")}</p>
             </div>
             <div className="rounded-lg border border-neutral-100 bg-neutral-50 p-3">
