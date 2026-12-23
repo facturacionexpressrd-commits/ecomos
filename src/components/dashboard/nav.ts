@@ -27,6 +27,9 @@ import {
   ShieldCheck,
   Search,
   Tag,
+  TrendingUp,
+  Repeat,
+  BadgeCheck,
   type LucideIcon,
 } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
@@ -47,6 +50,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard/actividad", labelKey: "nav.activity", icon: ScrollText, tone: "lime" },
   { href: "/dashboard/products", labelKey: "nav.products", icon: Boxes, tone: "sky" },
   { href: "/dashboard/ofertas", labelKey: "nav.offers", icon: Tag, tone: "sky" },
+  { href: "/dashboard/demanda", labelKey: "nav.demand", icon: TrendingUp, tone: "sky" },
   { href: "/dashboard/research", labelKey: "nav.research", icon: Telescope, tone: "sky" },
   { href: "/dashboard/competitors", labelKey: "nav.competitors", icon: Radar, tone: "sky" },
   { href: "/dashboard/estudio-creativo", labelKey: "nav.creativeStudio", icon: Clapperboard, tone: "amber" },
@@ -63,9 +67,11 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard/stores", labelKey: "nav.stores", icon: StoreIcon, tone: "violet" },
   { href: "/dashboard/integrations", labelKey: "nav.integrations", icon: Plug, tone: "violet" },
   { href: "/dashboard/riesgo", labelKey: "nav.risk", icon: ShieldCheck, tone: "violet" },
+  { href: "/dashboard/proveedores", labelKey: "nav.quality", icon: BadgeCheck, tone: "violet" },
   { href: "/dashboard/finanzas", labelKey: "nav.finance", icon: Wallet, tone: "emerald" },
   { href: "/dashboard/agents", labelKey: "nav.agents", icon: Bot, tone: "pink" },
   { href: "/dashboard/customers", labelKey: "nav.customers", icon: Users, tone: "pink" },
+  { href: "/dashboard/retencion", labelKey: "nav.retention", icon: Repeat, tone: "pink" },
   { href: "/dashboard/team", labelKey: "nav.team", icon: Users2, tone: "slate" },
   { href: "/billing", labelKey: "nav.billing", icon: CreditCard, tone: "slate" },
 ];

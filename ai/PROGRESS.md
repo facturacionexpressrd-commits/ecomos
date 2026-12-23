@@ -1,5 +1,8 @@
 # Progress
 
+2026-12-23 — Demand (`/dashboard/demanda`), Retention (`/dashboard/retencion`), QC + Negotiation
+(`/dashboard/proveedores`): rule-based, read-only, drafts only (nothing is sent). No schema change.
+
 2026-12-23 — Offer Builder (`/dashboard/ofertas`) and SEO + UX agents (`/dashboard/seo`): rule-based, read-only,
 no Claude calls, no schema change. Logic in `src/lib/offers/` and `src/lib/storefront/`.
 

@@ -58,7 +58,7 @@ const INTELLIGENCE: Module = {
     { name: "Attribution Agent", integrations: ["Meta Ads", "Shopify"], status: "live" },
     { name: "Forecast Agent", integrations: ["Claude"], status: "setup" },
     { name: "Anomaly Agent", integrations: ["Claude", "Sentry"], status: "setup" },
-    { name: "Demand Agent", integrations: ["Claude", "Google Trends"], status: "soon" },
+    { name: "Demand Agent", integrations: ["Shopify", "Postgres"], status: "live" },
     { name: "P3 Agent", integrations: ["Claude"], status: "soon" },
   ],
 };
@@ -95,8 +95,8 @@ const SUPPLY: Module = {
   agents: [
     { name: "Supplier Finder", integrations: ["CJ", "AliExpress"], status: "live" },
     { name: "Supplier Scoring", integrations: ["Claude", "CJ"], status: "setup" },
-    { name: "QC Agent", integrations: ["Claude"], status: "soon" },
-    { name: "Negotiation Agent", integrations: ["Claude", "Email"], status: "soon" },
+    { name: "QC Agent", integrations: ["Shopify", "Postgres"], status: "live" },
+    { name: "Negotiation Agent", integrations: ["Postgres"], status: "live" },
     { name: "Inventory Agent", integrations: ["Shopify", "CJ"], status: "live" },
   ],
 };
@@ -150,7 +150,7 @@ const CUSTOMER: Module = {
   agents: [
     { name: "Support Agent", integrations: ["Claude", "Gorgias"], status: "setup" },
     { name: "Review Agent", integrations: ["Shopify", "Judge.me"], status: "setup" },
-    { name: "Retention Agent", integrations: ["Claude", "Resend"], status: "soon" },
+    { name: "Retention Agent", integrations: ["Shopify", "Postgres"], status: "live" },
   ],
 };
 
