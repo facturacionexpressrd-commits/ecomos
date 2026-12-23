@@ -101,7 +101,6 @@ export function AddAdForm({ storeId, competitorId }: { storeId: string; competit
 
 export function RowAction({ url, method, payload, label, confirmLabel }: { url: string; method: string; payload: Record<string, unknown>; label: string; confirmLabel?: string }) {
   const router = useRouter();
-  const t = useT();
   const [armed, setArmed] = useState(false);
   return (
     <button
