@@ -58,7 +58,7 @@ const INTELLIGENCE: Module = {
     { name: "Attribution Agent", integrations: ["Meta Ads", "Shopify"], status: "live" },
     { name: "Forecast Agent", integrations: ["Claude"], status: "setup" },
     { name: "Anomaly Agent", integrations: ["Claude", "Sentry"], status: "setup" },
-    { name: "Demand Agent", integrations: ["Claude", "Google Trends"], status: "soon" },
+    { name: "Demand Agent", integrations: ["Shopify", "Postgres"], status: "live" },
     { name: "P3 Agent", integrations: ["Claude"], status: "soon" },
   ],
 };
@@ -83,7 +83,7 @@ const PRODUCT_OFFER: Module = {
     { name: "P&L Agent", integrations: ["Shopify", "Postgres"], status: "live" },
     { name: "Pricing Agent", integrations: ["Claude", "Shopify"], status: "setup" },
     { name: "Positioning Agent", integrations: ["Claude"], status: "setup" },
-    { name: "Offer Builder Agent", integrations: ["Claude", "Shopify"], status: "soon" },
+    { name: "Offer Builder Agent", integrations: ["Shopify", "Postgres"], status: "live" },
   ],
 };
 
@@ -95,8 +95,8 @@ const SUPPLY: Module = {
   agents: [
     { name: "Supplier Finder", integrations: ["CJ", "AliExpress"], status: "live" },
     { name: "Supplier Scoring", integrations: ["Claude", "CJ"], status: "setup" },
-    { name: "QC Agent", integrations: ["Claude"], status: "soon" },
-    { name: "Negotiation Agent", integrations: ["Claude", "Email"], status: "soon" },
+    { name: "QC Agent", integrations: ["Shopify", "Postgres"], status: "live" },
+    { name: "Negotiation Agent", integrations: ["Postgres"], status: "live" },
     { name: "Inventory Agent", integrations: ["Shopify", "CJ"], status: "live" },
   ],
 };
@@ -125,7 +125,7 @@ const MARKETING: Module = {
     { name: "Google Ads Agent", integrations: ["Google Ads"], status: "soon" },
     { name: "Social Agent", integrations: ["Buffer", "Instagram"], status: "setup" },
     { name: "Email Agent", integrations: ["Resend"], status: "setup" },
-    { name: "SEO Agent", integrations: ["Claude"], status: "soon" },
+    { name: "SEO Agent", integrations: ["Shopify", "Postgres"], status: "live" },
   ],
 };
 
@@ -136,8 +136,8 @@ const COMMERCE: Module = {
   tone: "bg-amber-100 text-amber-700",
   agents: [
     { name: "Store Agent", integrations: ["Shopify"], status: "live" },
-    { name: "CRO Agent", integrations: ["Claude", "PostHog"], status: "soon" },
-    { name: "UX Agent", integrations: ["Claude"], status: "soon" },
+    { name: "CRO Agent", integrations: ["Shopify", "Postgres"], status: "live" },
+    { name: "UX Agent", integrations: ["Shopify", "Postgres"], status: "live" },
     { name: "A/B Testing Agent", integrations: ["Shopify", "PostHog"], status: "soon" },
   ],
 };
@@ -150,7 +150,7 @@ const CUSTOMER: Module = {
   agents: [
     { name: "Support Agent", integrations: ["Claude", "Gorgias"], status: "setup" },
     { name: "Review Agent", integrations: ["Shopify", "Judge.me"], status: "setup" },
-    { name: "Retention Agent", integrations: ["Claude", "Resend"], status: "soon" },
+    { name: "Retention Agent", integrations: ["Shopify", "Postgres"], status: "live" },
   ],
 };
 
@@ -186,9 +186,9 @@ const RISK: Module = {
   icon: ShieldCheck,
   tone: "bg-neutral-200 text-neutral-700",
   agents: [
-    { name: "Fraud Agent", integrations: ["Stripe Radar"], status: "setup" },
-    { name: "Chargeback Agent", integrations: ["Stripe"], status: "setup" },
-    { name: "Compliance Agent", integrations: ["Claude"], status: "setup" },
+    { name: "Fraud Agent", integrations: ["Stripe Radar"], status: "live" },
+    { name: "Chargeback Agent", integrations: ["Stripe"], status: "live" },
+    { name: "Compliance Agent", integrations: ["Claude"], status: "live" },
     { name: "Spend Guard Agent", integrations: ["Meta Ads", "Postgres"], status: "live" },
   ],
 };

@@ -1,6 +1,9 @@
 // Operaciones de hoy: arma la línea de tiempo del día a partir de órdenes, envíos al proveedor e
 // incidencias reales. Pura; la página consulta.
 
+import { makeT, type MessageKey, type T } from "./i18n";
+import { es } from "./i18n/es";
+
 /** RD no tiene horario de verano: UTC-4 todo el año. */
 const RD_OFFSET_MS = 4 * 60 * 60 * 1000;
 
@@ -20,62 +23,43 @@ export type DayEvent = {
 };
 
 const PAID = new Set(["PAID", "PARTIALLY_PAID"]);
-const PAYMENT_ES: Record<string, string> = {
-  PAID: "pagada",
-  PARTIALLY_PAID: "pago parcial",
-  PENDING: "pago pendiente",
-  AUTHORIZED: "pago autorizado",
-  REFUNDED: "reembolsada",
-  PARTIALLY_REFUNDED: "reembolso parcial",
-  VOIDED: "anulada",
-  EXPIRED: "pago vencido",
-};
-const SUPPLIER_ES: Record<string, string> = {
-  pending: "pendiente",
-  confirmed: "confirmada por el proveedor",
-  shipped: "enviada",
-  delivered: "entregada",
-  cancelled: "cancelada",
-};
-const EXCEPTION_ES: Record<string, string> = {
-  out_of_stock: "sin stock",
-  address_invalid: "dirección inválida",
-  payment_failed: "pago fallido",
-  customs_delay: "retraso en aduana",
-  damage_in_transit: "daño en tránsito",
-  carrier_exception: "problema con la transportadora",
-  supplier_error: "error del proveedor",
-  other: "otro",
-};
+const ES = makeT("es");
 
-export const paymentLabel = (s: string | null) => (s ? (PAYMENT_ES[s] ?? s.toLowerCase()) : "sin estado de pago");
-export const supplierLabel = (s: string) => SUPPLIER_ES[s] ?? s;
+// Traduce un código (estado, tipo) si el diccionario lo conoce; si no, devuelve el respaldo.
+function label(t: T, group: "pay" | "sup" | "exc", code: string, fallback: string): string {
+  const key = `ops.${group}.${code}`;
+  return key in es ? t(key as MessageKey) : fallback;
+}
+
+export const paymentLabel = (s: string | null, t: T = ES) =>
+  s ? label(t, "pay", s, s.toLowerCase()) : t("ops.pay.none");
+export const supplierLabel = (s: string, t: T = ES) => label(t, "sup", s, s);
 export const isPaid = (s: string | null) => !!s && PAID.has(s);
 
 export function buildDayEvents(input: {
   orders: { name: string; placedAt: Date; total: string; financialStatus: string | null }[];
   supplierOrders: { orderName: string; supplier: string; status: string; at: Date }[];
   exceptions: { orderName: string; type: string; description: string; at: Date; resolved: boolean }[];
-}): DayEvent[] {
+}, t: T = ES): DayEvent[] {
   const events: DayEvent[] = [
     ...input.orders.map((o) => ({
       at: o.placedAt,
       kind: "order" as const,
-      title: `Nueva orden ${o.name}`,
-      detail: `${o.total} · ${paymentLabel(o.financialStatus)}`,
+      title: t("ops.newOrder", { name: o.name }),
+      detail: `${o.total} · ${paymentLabel(o.financialStatus, t)}`,
       status: isPaid(o.financialStatus) ? ("done" as const) : ("running" as const),
     })),
     ...input.supplierOrders.map((s) => ({
       at: s.at,
       kind: "supplier" as const,
-      title: `Orden ${s.orderName} → ${s.supplier.toUpperCase()}`,
-      detail: supplierLabel(s.status),
+      title: t("ops.supplierEvent", { name: s.orderName, supplier: s.supplier.toUpperCase() }),
+      detail: supplierLabel(s.status, t),
       status: s.status === "cancelled" ? ("flagged" as const) : s.status === "pending" ? ("running" as const) : ("done" as const),
     })),
     ...input.exceptions.map((e) => ({
       at: e.at,
       kind: "exception" as const,
-      title: `Incidencia en ${e.orderName}: ${EXCEPTION_ES[e.type] ?? e.type}`,
+      title: t("ops.issueEvent", { name: e.orderName, type: label(t, "exc", e.type, e.type) }),
       detail: e.description,
       status: e.resolved ? ("done" as const) : ("flagged" as const),
     })),

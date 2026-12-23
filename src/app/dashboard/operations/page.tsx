@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
@@ -13,10 +15,10 @@ import type { LucideIcon } from "lucide-react";
 // reales: órdenes del día en hora de RD, envíos al proveedor, incidencias y la línea de tiempo.
 // Si hoy no pasó nada, la línea de tiempo muestra los últimos 7 días.
 
-const KIND_META: Record<DayEvent["kind"], { label: string; className: string; icon: LucideIcon }> = {
-  order: { label: "Orden", className: "bg-sky-100 text-sky-700", icon: CreditCard },
-  supplier: { label: "Proveedor", className: "bg-violet-100 text-violet-700", icon: Truck },
-  exception: { label: "Incidencia", className: "bg-pink-100 text-pink-700", icon: ShieldAlert },
+const KIND_META: Record<DayEvent["kind"], { label: MessageKey; className: string; icon: LucideIcon }> = {
+  order: { label: "ops.kindOrder", className: "bg-sky-100 text-sky-700", icon: CreditCard },
+  supplier: { label: "ops.kindSupplier", className: "bg-violet-100 text-violet-700", icon: Truck },
+  exception: { label: "ops.kindException", className: "bg-pink-100 text-pink-700", icon: ShieldAlert },
 };
 const STATUS_DOT: Record<DayEvent["status"], string> = {
   done: "bg-lime-400",
@@ -26,6 +28,8 @@ const STATUS_DOT: Record<DayEvent["status"], string> = {
 
 export default async function OperationsPage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
   const { store: requestedStoreId } = await searchParams;
+  const t = await getT();
+  const dateLocale = (await getLocale()) === "en" ? "en-US" : "es-DO";
 
   const supabase = await createClient();
   const {
@@ -41,7 +45,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
   if (!hasCapability(grants, storeId, CAPABILITIES.ordersRead)) {
     return (
       <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">
-        No tienes acceso a los pedidos de esta tienda.
+        {t("ops.noAccess")}
       </div>
     );
   }
@@ -102,7 +106,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
     ]);
 
   const money = (n: number, currency: string) =>
-    new Intl.NumberFormat("es-DO", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+    new Intl.NumberFormat(dateLocale, { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
 
   const events = buildDayEvents({
     orders: weekOrders.map((o) => ({
@@ -124,21 +128,21 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
       at: e.createdAt,
       resolved: e.isResolved,
     })),
-  });
+  }, t);
   const todayEvents = events.filter((e) => e.at >= today);
   const timeline = (todayEvents.length > 0 ? todayEvents : events).slice(0, 20);
   const showingWeek = todayEvents.length === 0 && events.length > 0;
 
   const paidToday = todayOrders.filter((o) => isPaid(o.financialStatus)).length;
   const kpis = [
-    { label: "Órdenes hoy", value: todayOrders.length, sub: "desde medianoche (RD)" },
-    { label: "Pagadas", value: paidToday, sub: todayOrders.length ? `${todayOrders.length - paidToday} sin pagar` : "—" },
-    { label: "Enviadas al proveedor", value: todaySupplier, sub: "hoy" },
-    { label: "Incidencias abiertas", value: openExceptions, sub: openExceptions ? "requieren atención" : "todo en orden", alert: openExceptions > 0 },
+    { label: t("ops.ordersToday"), value: todayOrders.length, sub: t("ops.sinceMidnight") },
+    { label: t("ops.paid"), value: paidToday, sub: todayOrders.length ? t("ops.unpaid", { count: todayOrders.length - paidToday }) : "—" },
+    { label: t("ops.sentToSupplier"), value: todaySupplier, sub: t("ops.today") },
+    { label: t("ops.openIssues"), value: openExceptions, sub: openExceptions ? t("ops.needsAttention") : t("ops.allClear"), alert: openExceptions > 0 },
   ];
 
-  const fmtTime = new Intl.DateTimeFormat("es-DO", { timeZone: "America/Santo_Domingo", hour: "2-digit", minute: "2-digit", hour12: false });
-  const fmtDay = new Intl.DateTimeFormat("es-DO", { timeZone: "America/Santo_Domingo", weekday: "short", day: "numeric", month: "short" });
+  const fmtTime = new Intl.DateTimeFormat(dateLocale, { timeZone: "America/Santo_Domingo", hour: "2-digit", minute: "2-digit", hour12: false });
+  const fmtDay = new Intl.DateTimeFormat(dateLocale, { timeZone: "America/Santo_Domingo", weekday: "short", day: "numeric", month: "short" });
   const q = `?store=${storeId}`;
 
   return (
@@ -146,12 +150,12 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
       <LiveTicker storeId={storeId} />
 
       <PageHeader
-        eyebrow={`Operaciones · ${store.name}`}
-        title="Operaciones de hoy"
-        subtitle="Pago → proveedor → guía → cliente. Lo que pasó hoy y lo que necesita tu atención."
+        eyebrow={t("ops.eyebrow", { store: store.name })}
+        title={t("ops.title")}
+        subtitle={t("ops.subtitle")}
         action={
           <Link href={`/dashboard/orders${q}`} className="rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-medium text-white">
-            Ver todas las órdenes
+            {t("ops.viewAll")}
           </Link>
         }
       />
@@ -170,13 +174,13 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
         <section className="rounded-2xl border border-neutral-200 bg-white">
           <header className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              {showingWeek ? "Línea de tiempo · últimos 7 días" : "Línea de tiempo · hoy"}
+              {showingWeek ? t("ops.timelineWeek") : t("ops.timelineToday")}
             </p>
-            {showingWeek && <span className="text-[11px] text-neutral-400">Hoy aún no hay movimiento</span>}
+            {showingWeek && <span className="text-[11px] text-neutral-400">{t("ops.quietToday")}</span>}
           </header>
           {timeline.length === 0 ? (
             <p className="px-5 py-10 text-center text-xs text-neutral-400">
-              Sin órdenes ni envíos en los últimos 7 días. Aquí aparece cada orden, envío al proveedor e incidencia.
+              {t("ops.timelineEmpty")}
             </p>
           ) : (
             <ol className="divide-y divide-neutral-100">
@@ -195,7 +199,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
                       <p className="truncate text-xs text-neutral-500">{e.detail}</p>
                     </div>
                     <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.className}`}>
-                      <Icon size={10} /> {meta.label}
+                      <Icon size={10} /> {t(meta.label)}
                     </span>
                   </li>
                 );
@@ -207,27 +211,27 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
         <div className="flex flex-col gap-6">
           <section className="rounded-2xl border border-neutral-200 bg-white">
             <header className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Últimas órdenes</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("ops.latestOrders")}</p>
               {openExceptions > 0 && (
                 <Link href={`/dashboard/exceptions${q}`} className="text-[11px] font-medium text-red-600 hover:underline">
-                  {openExceptions} incidencias →
+                  {t("ops.issuesLink", { count: openExceptions })}
                 </Link>
               )}
             </header>
             {recentOrders.length === 0 ? (
-              <EmptyState title="Aún no hay órdenes">
-                Cuando Shopify mande órdenes (y la app tenga acceso a datos de clientes), aparecen aquí.
+              <EmptyState title={t("ops.noOrdersTitle")}>
+                {t("ops.noOrdersBody")}
               </EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[520px] text-sm">
                   <thead>
                     <tr className="text-left text-[10px] uppercase tracking-[0.12em] text-neutral-400">
-                      <th className="px-5 py-2 font-medium">Orden</th>
-                      <th className="px-3 py-2 font-medium">Cuándo</th>
-                      <th className="px-3 py-2 text-right font-medium">Total</th>
-                      <th className="px-3 py-2 font-medium">Pago</th>
-                      <th className="px-5 py-2 font-medium">Proveedor</th>
+                      <th className="px-5 py-2 font-medium">{t("ops.colOrder")}</th>
+                      <th className="px-3 py-2 font-medium">{t("ops.colWhen")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("ops.colTotal")}</th>
+                      <th className="px-3 py-2 font-medium">{t("ops.colPayment")}</th>
+                      <th className="px-5 py-2 font-medium">{t("ops.colSupplier")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100">
@@ -237,17 +241,17 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
                         <tr key={o.id}>
                           <td className="px-5 py-2 font-medium text-neutral-900">
                             {o.name}
-                            <span className="ml-1 text-[10px] text-neutral-400">{o._count.lineItems} art.</span>
+                            <span className="ml-1 text-[10px] text-neutral-400">{t("ops.items", { count: o._count.lineItems })}</span>
                           </td>
                           <td className="px-3 py-2 text-xs text-neutral-500">{fmtDay.format(o.placedAt)}</td>
                           <td className="px-3 py-2 text-right font-mono text-neutral-800">{money(o.totalPrice.toNumber(), o.currency)}</td>
                           <td className="px-3 py-2 text-xs">
                             <span className={isPaid(o.financialStatus) ? "text-emerald-700" : "text-amber-700"}>
-                              {paymentLabel(o.financialStatus)}
+                              {paymentLabel(o.financialStatus, t)}
                             </span>
                           </td>
                           <td className="px-5 py-2 text-xs text-neutral-500">
-                            {supplier ? `${supplier.supplier.toUpperCase()} · ${supplierLabel(supplier.status)}` : "sin enviar"}
+                            {supplier ? `${supplier.supplier.toUpperCase()} · ${supplierLabel(supplier.status, t)}` : t("ops.notSent")}
                           </td>
                         </tr>
                       );
@@ -261,12 +265,14 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
           <section className="rounded-2xl border border-dashed border-neutral-300 bg-white p-5">
             <div className="flex items-center gap-2">
               <MessageCircle size={14} className="text-neutral-400" />
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Atención al cliente</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("ops.support")}</p>
             </div>
             <p className="mt-2 text-xs text-neutral-500">
-              Respuestas automáticas a “¿dónde está mi pedido?”, devoluciones y reclamos: aún no existe en EcomOS. Es el
-              siguiente paso del módulo de Operaciones.
+              {t("ops.supportBody")}
             </p>
+            <Link href={`/dashboard/soporte${q}`} className="mt-2 inline-block text-xs font-medium text-neutral-900 hover:underline">
+              {t("ops.openInbox")}
+            </Link>
           </section>
         </div>
       </div>

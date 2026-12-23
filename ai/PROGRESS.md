@@ -1,5 +1,16 @@
 # Progress
 
+2026-12-23 — Demand (`/dashboard/demanda`), Retention (`/dashboard/retencion`), QC + Negotiation
+(`/dashboard/proveedores`): rule-based, read-only, drafts only (nothing is sent). No schema change.
+
+2026-12-23 — Offer Builder (`/dashboard/ofertas`) and SEO + UX agents (`/dashboard/seo`): rule-based, read-only,
+no Claude calls, no schema change. Logic in `src/lib/offers/` and `src/lib/storefront/`.
+
+2026-12-23 — Riesgo y Cumplimiento: `/dashboard/riesgo` (fraud signals on 90 days of orders, wording checks on the
+catalog, chargeback evidence text per order; read-only, no schema change). Logic in `src/lib/risk/`, tests in
+`tests/risk.test.ts`. No dispute sync: that needs a Shopify disputes scope.
+
+
 ## Completed
 
 All 19 build phases + agent integration framework (detail per phase: `docs/ROADMAP.md`).
