@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
+import { getT, getLocale } from "@/lib/i18n/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
 import { LiveTicker } from "@/components/orchestrator/LiveTicker";
+import { moduleName } from "@/lib/i18n/module-name";
 import { ACTIVITY_MODULES, describeActivity, type ActivityModule, type ActivityStatus } from "@/lib/activity";
 
 // Datos y Observabilidad (módulo 06): registro real de lo que hicieron los agentes, los trabajos
@@ -29,6 +31,8 @@ export default async function ActivityPage({
 }) {
   const { store: requestedStoreId, modulo } = await searchParams;
 
+  const t = await getT();
+  const locale = (await getLocale()) === "en" ? "en-US" : "es-DO";
   const supabase = await createClient();
   const {
     data: { user },
@@ -43,7 +47,7 @@ export default async function ActivityPage({
   if (!hasCapability(grants, storeId, CAPABILITIES.storeRead)) {
     return (
       <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">
-        No tienes acceso a esta tienda.
+        {t("actp.noAccess")}
       </div>
     );
   }
@@ -60,8 +64,8 @@ export default async function ActivityPage({
   const lines = rows.map((r) => ({
     id: r.id,
     at: r.createdAt,
-    actor: r.userId ? (r.user?.name ?? "Miembro del equipo") : "Automático",
-    ...describeActivity(r),
+    actor: r.userId ? (r.user?.name ?? t("actp.member")) : t("actp.auto"),
+    ...describeActivity(r, t),
   }));
 
   const activeModule: ActivityModule | undefined = ACTIVITY_MODULES.find((m) => m === modulo);
@@ -69,15 +73,15 @@ export default async function ActivityPage({
 
   const count = (s: ActivityStatus) => lines.filter((l) => l.status === s).length;
   const summary = [
-    { label: `Eventos · ${WINDOW_DAYS} días`, value: lines.length },
-    { label: "Automáticos", value: count("auto") },
-    { label: "Hechos por personas", value: count("persona") + count("aprobado") + count("rechazado") },
-    { label: "Errores", value: count("error"), alert: count("error") > 0 },
+    { label: t("actp.events", { days: WINDOW_DAYS }), value: lines.length },
+    { label: t("actp.automatic"), value: count("auto") },
+    { label: t("actp.people"), value: count("persona") + count("aprobado") + count("rechazado") },
+    { label: t("actp.errors"), value: count("error"), alert: count("error") > 0 },
   ];
   const perModule = ACTIVITY_MODULES.map((m) => ({ module: m, n: lines.filter((l) => l.module === m).length }));
 
-  const fmtTime = new Intl.DateTimeFormat("es-DO", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
-  const fmtDay = new Intl.DateTimeFormat("es-DO", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" });
+  const fmtTime = new Intl.DateTimeFormat(locale, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+  const fmtDay = new Intl.DateTimeFormat(locale, { timeZone: TZ, weekday: "short", day: "numeric", month: "short" });
   const href = (m?: ActivityModule) => `/dashboard/actividad?store=${storeId}${m ? `&modulo=${encodeURIComponent(m)}` : ""}`;
 
   return (
@@ -85,12 +89,12 @@ export default async function ActivityPage({
       <LiveTicker storeId={storeId} />
 
       <PageHeader
-        eyebrow="Datos y Observabilidad · 06"
-        title="Actividad de agentes"
-        subtitle="Qué hizo cada agente, cada trabajo automático y cada persona en esta tienda — y cuándo."
+        eyebrow={t("actp.eyebrow")}
+        title={t("actp.title")}
+        subtitle={t("actp.subtitle")}
         action={
           <span className="rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white">
-            Últimos {WINDOW_DAYS} días · hora de RD
+            {t("actp.window", { days: WINDOW_DAYS })}
           </span>
         }
       />
@@ -105,19 +109,19 @@ export default async function ActivityPage({
       </section>
 
       {lines.length === 0 ? (
-        <EmptyState title="Sin actividad esta semana">
-          Aquí aparece cada sincronización, cambio de campaña, aprobación y consulta al agente IA en cuanto ocurra.
+        <EmptyState title={t("actp.emptyTitle")}>
+          {t("actp.emptyBody")}
         </EmptyState>
       ) : (
         <section className="rounded-2xl border border-neutral-200 bg-white">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 px-5 py-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Registro de actividad</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("actp.log")}</p>
             <nav className="flex flex-wrap gap-1.5">
               <Link
                 href={href()}
                 className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium ${!activeModule ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}
               >
-                Todos · {lines.length}
+                {t("actp.all", { count: lines.length })}
               </Link>
               {perModule
                 .filter((p) => p.n > 0)
@@ -127,7 +131,7 @@ export default async function ActivityPage({
                     href={href(p.module)}
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium ${activeModule === p.module ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"}`}
                   >
-                    {p.module} · {p.n}
+                    {moduleName(t, p.module)} · {p.n}
                   </Link>
                 ))}
             </nav>
@@ -136,12 +140,12 @@ export default async function ActivityPage({
             <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="text-left text-[10px] uppercase tracking-[0.12em] text-neutral-400">
-                  <th className="px-5 py-2 font-medium">Cuándo</th>
-                  <th className="px-3 py-2 font-medium">Agente</th>
-                  <th className="px-3 py-2 font-medium">Módulo</th>
-                  <th className="px-3 py-2 font-medium">Qué hizo</th>
-                  <th className="px-3 py-2 font-medium">Quién</th>
-                  <th className="px-5 py-2 text-right font-medium">Estado</th>
+                  <th className="px-5 py-2 font-medium">{t("actp.col.when")}</th>
+                  <th className="px-3 py-2 font-medium">{t("actp.col.agent")}</th>
+                  <th className="px-3 py-2 font-medium">{t("actp.col.module")}</th>
+                  <th className="px-3 py-2 font-medium">{t("actp.col.what")}</th>
+                  <th className="px-3 py-2 font-medium">{t("actp.col.who")}</th>
+                  <th className="px-5 py-2 text-right font-medium">{t("actp.col.status")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -151,11 +155,11 @@ export default async function ActivityPage({
                       <span className="capitalize">{fmtDay.format(l.at)}</span> · {fmtTime.format(l.at)}
                     </td>
                     <td className="px-3 py-2 font-medium text-neutral-900">{l.agent}</td>
-                    <td className="px-3 py-2 text-xs text-neutral-500">{l.module}</td>
+                    <td className="px-3 py-2 text-xs text-neutral-500">{moduleName(t, l.module)}</td>
                     <td className="px-3 py-2 text-xs text-neutral-700">{l.text}</td>
                     <td className="px-3 py-2 text-xs text-neutral-500">{l.actor}</td>
                     <td className="px-5 py-2 text-right">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_TONE[l.status]}`}>{l.status}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_TONE[l.status]}`}>{t(`actp.st.${l.status}`)}</span>
                     </td>
                   </tr>
                 ))}
@@ -163,7 +167,7 @@ export default async function ActivityPage({
             </table>
           </div>
           {rows.length === 300 && (
-            <p className="border-t border-neutral-100 px-5 py-2.5 text-[11px] text-neutral-400">Mostrando los 300 eventos más recientes.</p>
+            <p className="border-t border-neutral-100 px-5 py-2.5 text-[11px] text-neutral-400">{t("actp.latest")}</p>
           )}
         </section>
       )}

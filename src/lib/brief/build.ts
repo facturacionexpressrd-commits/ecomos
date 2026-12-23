@@ -6,11 +6,12 @@ import { buildPeriodPnl } from "@/lib/finance/period-pnl";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 import { describeActivity } from "@/lib/activity";
 import type { Brief } from "./summary";
+import { makeT, type T } from "@/lib/i18n";
 
 const toNum = (d: { toNumber: () => number } | null | undefined) => (d ? d.toNumber() : 0);
 const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
-export async function buildBrief(storeId: string, now: Date): Promise<Brief> {
+export async function buildBrief(storeId: string, now: Date, t: T = makeT("es")): Promise<Brief> {
   // "Ayer" en UTC, la misma convención que las filas diarias de DailyFinancialMetric.
   const todayStart = new Date(now);
   todayStart.setUTCHours(0, 0, 0, 0);
@@ -83,7 +84,7 @@ export async function buildBrief(storeId: string, now: Date): Promise<Brief> {
       : null;
 
   const problems = audit
-    .map(describeActivity)
+    .map((row) => describeActivity(row, t))
     .filter((l) => l.status === "error")
     .map((l) => `${l.agent}: ${l.text}`);
 

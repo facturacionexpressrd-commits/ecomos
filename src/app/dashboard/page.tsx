@@ -195,7 +195,7 @@ export default async function OrchestratorPage({
     hour12: false,
   });
   const agentLines: AgentRunLine[] = activity.map((row) => {
-    const line = describeActivity(row);
+    const line = describeActivity(row, t);
     return {
       agent: line.agent,
       tone: line.status === "error" ? "red" : "lime",

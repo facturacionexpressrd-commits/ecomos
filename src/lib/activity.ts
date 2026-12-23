@@ -3,6 +3,8 @@
 // Solo se leen campos de metadata conocidos y seguros (conteos, estados, títulos de producto).
 // Nunca se muestra metadata cruda: algunas acciones guardan correos (invitation.created).
 
+import { makeT, type T } from "@/lib/i18n";
+
 export type ActivityStatus = "auto" | "persona" | "aprobado" | "rechazado" | "error";
 export type ActivityModule =
   | "Cerebro"
@@ -37,7 +39,7 @@ const num = (m: Meta, k: string): number | null => (typeof m[k] === "number" ? (
 const str = (m: Meta, k: string): string | null => (typeof m[k] === "string" ? (m[k] as string) : null);
 const arr = (m: Meta, k: string): unknown[] => (Array.isArray(m[k]) ? (m[k] as unknown[]) : []);
 
-export function describeActivity(row: { action: string; metadata: unknown; userId: string | null }): ActivityLine {
+export function describeActivity(row: { action: string; metadata: unknown; userId: string | null }, t: T = makeT("es")): ActivityLine {
   const m: Meta = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? (row.metadata as Meta) : {};
   const who: ActivityStatus = row.userId ? "persona" : "auto";
 
@@ -45,32 +47,32 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
     case "agent.chat": {
       const tools = arr(m, "tools").length;
       return {
-        agent: "Agente IA",
+        agent: t("act.aiAgent"),
         module: "Cerebro",
-        text: tools > 0 ? `Respondió una consulta usando ${tools} herramienta${tools === 1 ? "" : "s"}` : "Respondió una consulta",
+        text: tools > 0 ? t("act.answeredTools", { count: tools }) : t("act.answered"),
         status: "auto",
       };
     }
     case "approval.decided": {
       const decision = str(m, "decision");
       const outcome = str(m, "outcome");
-      const type = str(m, "actionType") ?? "acción";
+      const type = str(m, "actionType") ?? t("act.action");
       const label =
         type === "budget_update"
-          ? "cambio de presupuesto"
+          ? t("act.budget")
           : type === "campaign_launch"
-            ? "lanzamiento de campaña"
+            ? t("act.launch")
             : type === "creative_approval"
-              ? "creativo"
+              ? t("act.creative")
               : type === "support_escalation"
-                ? "caso de soporte"
+                ? t("act.supportCase")
               : type;
-      if (outcome === "failed") return { agent: "Approval Agent", module: "Cerebro", text: `Falló al ejecutar ${label} aprobado`, status: "error" };
-      if (decision === "rejected") return { agent: "Approval Agent", module: "Cerebro", text: `Rechazado: ${label}`, status: "rechazado" };
+      if (outcome === "failed") return { agent: "Approval Agent", module: "Cerebro", text: t("act.execFailed", { label }), status: "error" };
+      if (decision === "rejected") return { agent: "Approval Agent", module: "Cerebro", text: t("act.rejected", { label }), status: "rechazado" };
       return {
         agent: "Approval Agent",
         module: "Cerebro",
-        text: outcome === "completed" ? `Aprobado y aplicado: ${label}` : `Aprobado: ${label}`,
+        text: outcome === "completed" ? t("act.applied", { label }) : t("act.approved", { label }),
         status: "aprobado",
       };
     }
@@ -79,63 +81,63 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
       return {
         agent: "Spend Guard",
         module: "Inteligencia",
-        text: cap !== null ? `Fijó el límite diario de pauta en ${cap.toFixed(2)}` : "Quitó el límite diario de pauta",
+        text: cap !== null ? t("act.capSet", { cap: cap.toFixed(2) }) : t("act.capRemoved"),
         status: who,
       };
     }
     case "support.received": {
       const human = m.needsHuman === true;
       const intents: Record<string, string> = {
-        where_is_my_order: "dónde está su pedido",
-        refund: "un reembolso",
-        return: "una devolución o cambio",
-        cancel: "cancelar",
-        address_change: "cambiar la dirección",
-        complaint: "una queja",
-        product_question: "una pregunta de producto",
+        where_is_my_order: t("act.iWhere"),
+        refund: t("act.iRefund"),
+        return: t("act.iReturn"),
+        cancel: t("act.iCancel"),
+        address_change: t("act.iAddress"),
+        complaint: t("act.iComplaint"),
+        product_question: t("act.iProduct"),
       };
-      const what = intents[str(m, "intent") ?? ""] ?? "un mensaje";
+      const what = intents[str(m, "intent") ?? ""] ?? t("act.iMessage");
       return {
         agent: "Customer Service Agent",
         module: "Atención al cliente",
-        text: human ? `Un cliente pide ${what}: borrador listo, lo decide una persona` : `Un cliente pregunta por ${what}: borrador listo para revisar`,
+        text: human ? t("act.custHuman", { what }) : t("act.custAuto", { what }),
         status: human ? "persona" : "auto",
       };
     }
     case "ad_spend.imported": {
       const days = num(m, "days");
-      const ch: Record<string, string> = { tiktok: "TikTok", google: "Google Ads", otro: "otro canal" };
-      return { agent: "Media Buyer Agent", module: "Marketing", text: `Cargó ${days ?? "varios"} ${days === 1 ? "día" : "días"} de pauta de ${ch[str(m, "channel") ?? ""] ?? "otro canal"}`, status: who };
+      const ch: Record<string, string> = { tiktok: "TikTok", google: "Google Ads", otro: t("act.otherChannel") };
+      return { agent: "Media Buyer Agent", module: "Marketing", text: t("act.spendImported", { count: days ?? "?", channel: ch[str(m, "channel") ?? ""] ?? t("act.otherChannel") }), status: who };
     }
     case "reviews.imported": {
       const n = num(m, "count");
-      return { agent: "Voice of Customer Agent", module: "Marketing", text: `Importó ${n ?? "varias"} ${n === 1 ? "reseña" : "reseñas"}`, status: who };
+      return { agent: "Voice of Customer Agent", module: "Marketing", text: t("act.reviews", { count: n ?? "?" }), status: who };
     }
     case "voice.analyzed":
-      return { agent: "Voice of Customer Agent", module: "Marketing", text: "Analizó lo que dicen los clientes y propuso hooks", status: who };
+      return { agent: "Voice of Customer Agent", module: "Marketing", text: t("act.voice"), status: who };
     case "whatsapp.connected":
-      return { agent: "Customer Service Agent", module: "Integraciones", text: "Conectó el número de WhatsApp Business", status: who };
+      return { agent: "Customer Service Agent", module: "Integraciones", text: t("act.waConnected"), status: who };
     case "support.sent":
-      return { agent: "Customer Service Agent", module: "Atención al cliente", text: "Se envió una respuesta a un cliente", status: who };
+      return { agent: "Customer Service Agent", module: "Atención al cliente", text: t("act.sent"), status: who };
     case "anomaly.detected": {
       const type = str(m, "type") ?? "";
       const spend = type === "spend_spike" || type === "spend_no_sales" || type === "over_cap";
       return {
         agent: spend ? "Spend Guard" : "Anomaly Agent",
         module: "Inteligencia",
-        text: str(m, "message") ?? "Detectó algo fuera de lo normal",
+        text: str(m, "message") ?? t("act.anomaly"),
         status: str(m, "severity") === "info" ? "auto" : "error",
       };
     }
     case "shopify.access_denied": {
-      const names: Record<string, string> = { customers: "clientes", orders: "órdenes", products: "productos" };
+      const names: Record<string, string> = { customers: t("act.rCustomers"), orders: t("act.rOrders"), products: t("act.rProducts") };
       const list = arr(m, "resources")
         .map((r) => (typeof r === "string" ? (names[r] ?? r) : null))
         .filter((r): r is string => !!r);
       return {
         agent: "Store Agent",
         module: "Integraciones",
-        text: `Shopify no da acceso a ${list.length ? list.join(", ") : "parte de los datos"}: falta aprobar el acceso a datos de clientes en la app`,
+        text: t("act.denied", { list: list.length ? list.join(", ") : t("act.someData") }),
         status: "error",
       };
     }
@@ -144,12 +146,12 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
       return {
         agent: "Task Manager Agent",
         module: "Cerebro",
-        text: ok ? "Corrió el trabajo nocturno sin fallas" : "El trabajo nocturno terminó con fallas",
+        text: ok ? t("act.nightOk") : t("act.nightFail"),
         status: ok ? "auto" : "error",
       };
     }
     case "creative.submitted":
-      return { agent: "Creative Strategist", module: "Marketing", text: "Envió una idea creativa a aprobación", status: who };
+      return { agent: "Creative Strategist", module: "Marketing", text: t("act.ideaSent"), status: who };
     case "meta_sync_completed": {
       const errors = arr(m, "errors").length;
       const created = num(m, "campaignsCreated") ?? 0;
@@ -159,75 +161,75 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         module: "Marketing",
         text:
           errors > 0
-            ? `Sincronizó Meta con ${errors} error${errors === 1 ? "" : "es"}`
-            : `Sincronizó Meta: ${created} campañas nuevas, ${updated} actualizadas`,
+            ? t(errors === 1 ? "act.metaError" : "act.metaErrors", { count: errors })
+            : t("act.metaSynced", { created, updated }),
         status: errors > 0 ? "error" : "auto",
       };
     }
     case "meta_spend_rollup_completed":
-      return { agent: "Attribution Agent", module: "Inteligencia", text: "Consolidó el gasto diario de Meta", status: "auto" };
+      return { agent: "Attribution Agent", module: "Inteligencia", text: t("act.rollup"), status: "auto" };
     case "order_attribution_run":
-      return { agent: "Attribution Agent", module: "Inteligencia", text: "Atribuyó órdenes a campañas", status: who };
+      return { agent: "Attribution Agent", module: "Inteligencia", text: t("act.attributed"), status: who };
     case "meta_campaign_created":
-      return { agent: "Meta Ads Agent", module: "Marketing", text: "Creó una campaña en Meta", status: who };
+      return { agent: "Meta Ads Agent", module: "Marketing", text: t("act.campCreated"), status: who };
     case "meta_campaign_duplicated":
-      return { agent: "Meta Ads Agent", module: "Marketing", text: "Duplicó una campaña", status: who };
+      return { agent: "Meta Ads Agent", module: "Marketing", text: t("act.campDup"), status: who };
     case "meta_campaign_activated":
-      return { agent: "Meta Ads Agent", module: "Marketing", text: "Activó una campaña", status: who };
+      return { agent: "Meta Ads Agent", module: "Marketing", text: t("act.campOn"), status: who };
     case "meta_campaign_paused":
-      return { agent: "Meta Ads Agent", module: "Marketing", text: "Pausó una campaña", status: who };
+      return { agent: "Meta Ads Agent", module: "Marketing", text: t("act.campOff"), status: who };
     case "meta_campaign_deleted":
-      return { agent: "Meta Ads Agent", module: "Marketing", text: "Eliminó una campaña", status: who };
+      return { agent: "Meta Ads Agent", module: "Marketing", text: t("act.campDel"), status: who };
     case "meta_campaign_budget_updated": {
       const cents = num(m, "dailyBudgetCents");
       return {
         agent: "Meta Ads Agent",
         module: "Marketing",
-        text: cents !== null ? `Cambió el presupuesto diario a ${(cents / 100).toFixed(2)}` : "Cambió un presupuesto",
+        text: cents !== null ? t("act.budgetSet", { amount: (cents / 100).toFixed(2) }) : t("act.budgetChanged"),
         status: who,
       };
     }
     case "meta_adset_created":
-      return { agent: "Meta Ads Agent", module: "Marketing", text: "Creó un conjunto de anuncios", status: who };
+      return { agent: "Meta Ads Agent", module: "Marketing", text: t("act.adset"), status: who };
     case "supplier_order_created": {
       const items = num(m, "items");
       return {
         agent: "Fulfillment Agent",
         module: "Operaciones",
-        text: items !== null ? `Envió una orden a CJ (${items} producto${items === 1 ? "" : "s"})` : "Envió una orden a CJ",
+        text: items !== null ? t("act.cjItems", { count: items }) : t("act.cj"),
         status: who,
       };
     }
     case "supplier_link_created":
-      return { agent: "Supplier Finder", module: "Operaciones", text: "Vinculó un variante con su proveedor en CJ", status: who };
+      return { agent: "Supplier Finder", module: "Operaciones", text: t("act.cjLink"), status: who };
     case "variant_cost_updated": {
       const count = num(m, "count");
       return {
         agent: "P&L Agent",
         module: "Producto",
-        text: count && count > 1 ? `Actualizó el costo de ${count} variantes` : "Actualizó el costo de un variante",
+        text: count && count > 1 ? t("act.costMany", { count }) : t("act.costOne"),
         status: who,
       };
     }
     case "product_deleted": {
       const title = str(m, "title");
-      return { agent: "Store Agent", module: "Producto", text: title ? `Eliminó el producto “${title}”` : "Eliminó un producto", status: who };
+      return { agent: "Store Agent", module: "Producto", text: title ? t("act.productDeleted", { title }) : t("act.productDeletedAny"), status: who };
     }
     case "store.connected":
-      return { agent: "Store Agent", module: "Integraciones", text: "Conectó la tienda de Shopify", status: who };
+      return { agent: "Store Agent", module: "Integraciones", text: t("act.storeOn"), status: who };
     case "meta_account_connected":
-      return { agent: "Meta Ads Agent", module: "Integraciones", text: "Conectó la cuenta de Meta", status: who };
+      return { agent: "Meta Ads Agent", module: "Integraciones", text: t("act.metaOn"), status: who };
     case "meta_account_disconnected":
-      return { agent: "Meta Ads Agent", module: "Integraciones", text: "Desconectó la cuenta de Meta", status: who };
+      return { agent: "Meta Ads Agent", module: "Integraciones", text: t("act.metaOff"), status: who };
     case "supplier_connected":
-      return { agent: "Supplier Finder", module: "Integraciones", text: "Conectó el proveedor CJ", status: who };
+      return { agent: "Supplier Finder", module: "Integraciones", text: t("act.cjOn"), status: who };
     case "invitation.created":
-      return { agent: "Equipo", module: "Equipo", text: "Invitó a un miembro al equipo", status: who };
+      return { agent: t("module.team"), module: "Equipo", text: t("act.invited"), status: who };
     case "invitation.accepted":
-      return { agent: "Equipo", module: "Equipo", text: "Un miembro aceptó la invitación", status: who };
+      return { agent: t("module.team"), module: "Equipo", text: t("act.accepted"), status: who };
     case "workspace.created":
-      return { agent: "Equipo", module: "Equipo", text: "Creó el espacio de trabajo", status: who };
+      return { agent: t("module.team"), module: "Equipo", text: t("act.workspace"), status: who };
     default:
-      return { agent: "Sistema", module: "Cerebro", text: row.action.replace(/[._]/g, " "), status: who };
+      return { agent: t("act.system"), module: "Cerebro", text: row.action.replace(/[._]/g, " "), status: who };
   }
 }

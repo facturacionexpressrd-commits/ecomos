@@ -1,4 +1,6 @@
 import { PageHeader } from "@/components/dashboard/ui/PageHeader";
+import { getT } from "@/lib/i18n/server";
+import type { MessageKey, T } from "@/lib/i18n";
 import {
   Terminal,
   Telescope,
@@ -29,10 +31,10 @@ type Module = {
   agents: Agent[];
 };
 
-const STATUS_META: Record<Status, { label: string; className: string }> = {
-  live: { label: "en vivo", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  setup: { label: "configurar", className: "bg-amber-50 text-amber-700 border-amber-200" },
-  soon: { label: "pronto", className: "bg-neutral-100 text-neutral-600 border-neutral-200" },
+const STATUS_META: Record<Status, { label: MessageKey; className: string }> = {
+  live: { label: "arch.st.live", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  setup: { label: "arch.st.setup", className: "bg-amber-50 text-amber-700 border-amber-200" },
+  soon: { label: "arch.st.soon", className: "bg-neutral-100 text-neutral-600 border-neutral-200" },
 };
 
 const COMMAND: Module = {
@@ -193,34 +195,34 @@ const RISK: Module = {
   ],
 };
 
-const ROWS: { label: string; modules: Module[] }[] = [
-  { label: "Comando", modules: [COMMAND] },
-  { label: "Inteligencia", modules: [INTELLIGENCE, MARKET_RESEARCH, PRODUCT_OFFER, SUPPLY] },
-  { label: "Marketing + Comercio", modules: [CREATIVE, MARKETING, COMMERCE, CUSTOMER] },
-  { label: "Operaciones + Finanzas", modules: [OPERATIONS, FINANCE, RISK] },
+const ROWS: { label: MessageKey; modules: Module[] }[] = [
+  { label: "arch.row.command" as const, modules: [COMMAND] },
+  { label: "arch.row.intel" as const, modules: [INTELLIGENCE, MARKET_RESEARCH, PRODUCT_OFFER, SUPPLY] },
+  { label: "arch.row.mkt" as const, modules: [CREATIVE, MARKETING, COMMERCE, CUSTOMER] },
+  { label: "arch.row.ops" as const, modules: [OPERATIONS, FINANCE, RISK] },
 ];
 
 const INTERRUPTS = [
-  "Store caído",
-  "Pagos rechazados",
-  "Spike de devoluciones",
-  "Chargeback entrante",
-  "Agotado en el proveedor",
-  "Ad desactivado por Meta",
-  "ROAS cae > 30% en 2h",
-  "Nuevo review 1 estrella",
-  "Low cash alert",
-  "Error en webhook",
-];
+  "arch.int1",
+  "arch.int2",
+  "arch.int3",
+  "arch.int4",
+  "arch.int5",
+  "arch.int6",
+  "arch.int7",
+  "arch.int8",
+  "arch.int9",
+  "arch.int10",
+] as const;
 
-function AgentCard({ a }: { a: Agent }) {
+function AgentCard({ a, t }: { a: Agent; t: T }) {
   const s = STATUS_META[a.status];
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-neutral-100 bg-neutral-50 p-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="truncate text-[12px] font-medium text-neutral-900">{a.name}</p>
         <span className={`shrink-0 rounded-full border px-1.5 py-[1px] text-[9px] font-semibold uppercase tracking-wide ${s.className}`}>
-          {s.label}
+          {t(s.label)}
         </span>
       </div>
       <div className="flex flex-wrap gap-1">
@@ -237,7 +239,7 @@ function AgentCard({ a }: { a: Agent }) {
   );
 }
 
-function ModuleCard({ m }: { m: Module }) {
+function ModuleCard({ m, t }: { m: Module; t: T }) {
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
       <header className="flex items-center gap-2.5">
@@ -251,14 +253,15 @@ function ModuleCard({ m }: { m: Module }) {
       </header>
       <div className="grid grid-cols-1 gap-1.5">
         {m.agents.map((a) => (
-          <AgentCard key={a.name} a={a} />
+          <AgentCard key={a.name} a={a} t={t} />
         ))}
       </div>
     </section>
   );
 }
 
-export default function ArquitecturaPage() {
+export default async function ArquitecturaPage() {
+  const t = await getT();
   const total = ROWS.flatMap((r) => r.modules).reduce((n, m) => n + m.agents.length, 0);
   const live = ROWS.flatMap((r) => r.modules).reduce(
     (n, m) => n + m.agents.filter((a) => a.status === "live").length,
@@ -268,16 +271,16 @@ export default function ArquitecturaPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Orquestador"
-        title="Arquitectura"
-        subtitle="Mapa completo de agentes y las plataformas que necesitan. En vivo = ya está trabajando. Configurar = enciende con un API key. Pronto = en el roadmap."
+        eyebrow={t("arch.eyebrow")}
+        title={t("arch.title")}
+        subtitle={t("arch.subtitle")}
         action={
           <div className="flex items-center gap-2 text-xs">
             <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">
-              {live} en vivo
+              {t("arch.liveCount", { count: live })}
             </span>
             <span className="rounded-full bg-neutral-100 px-2.5 py-1 font-semibold text-neutral-700">
-              {total} agentes
+              {t("arch.total", { count: total })}
             </span>
           </div>
         }
@@ -286,11 +289,11 @@ export default function ArquitecturaPage() {
       {ROWS.map((row) => (
         <section key={row.label}>
           <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">
-            {row.label}
+            {t(row.label)}
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {row.modules.map((m) => (
-              <ModuleCard key={m.n} m={m} />
+              <ModuleCard key={m.n} m={m} t={t} />
             ))}
           </div>
         </section>
@@ -299,7 +302,7 @@ export default function ArquitecturaPage() {
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <article className="rounded-2xl border border-neutral-200 bg-white p-5">
           <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">
-            Datos y observabilidad
+            {t("arch.data")}
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {[
@@ -320,16 +323,16 @@ export default function ArquitecturaPage() {
           </p>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="rounded-lg border border-neutral-900 bg-neutral-900 p-3 text-white">
-              <p className="text-[11px] font-semibold">Tú · Aprobaciones</p>
-              <p className="mt-1 text-[10px] text-neutral-400">cada gasto de dinero</p>
+              <p className="text-[11px] font-semibold">{t("arch.you")}</p>
+              <p className="mt-1 text-[10px] text-neutral-400">{t("arch.spend")}</p>
             </div>
             <div className="rounded-lg border border-neutral-900 bg-neutral-900 p-3 text-white">
               <p className="text-[11px] font-semibold">Tú · Scale or Kill</p>
-              <p className="mt-1 text-[10px] text-neutral-400">decisiones de SKU</p>
+              <p className="mt-1 text-[10px] text-neutral-400">{t("arch.sku")}</p>
             </div>
             <div className="rounded-lg border border-neutral-100 bg-neutral-50 p-3">
-              <p className="text-[11px] font-semibold text-neutral-900">Tus clientes</p>
-              <p className="mt-1 text-[10px] text-neutral-500">reciben los resultados</p>
+              <p className="text-[11px] font-semibold text-neutral-900">{t("arch.customers")}</p>
+              <p className="mt-1 text-[10px] text-neutral-500">{t("arch.results")}</p>
             </div>
           </div>
         </article>
@@ -338,7 +341,7 @@ export default function ArquitecturaPage() {
           <div className="mb-3 flex items-center gap-2">
             <AlertTriangle size={14} className="text-amber-600" />
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">
-              Qué interrumpe el loop
+              {t("arch.interrupts")}
             </p>
           </div>
           <ul className="flex flex-col gap-1.5">
@@ -348,7 +351,7 @@ export default function ArquitecturaPage() {
                 className="flex items-center gap-2 rounded-md border border-neutral-100 bg-neutral-50 px-2.5 py-1.5 text-[11px] text-neutral-700"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                {i}
+                {t(i)}
               </li>
             ))}
           </ul>

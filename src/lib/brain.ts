@@ -2,6 +2,8 @@
 // en vivo, cuál necesita configuración y cuál aún no existe en EcomOS — y por qué. Función pura:
 // la página consulta, aquí solo se decide.
 
+import { makeT, type T } from "@/lib/i18n";
+
 export type ModuleState = "live" | "setup" | "soon";
 
 export type BrainInput = {
@@ -28,29 +30,27 @@ export type BrainModule = {
   href?: string;
 };
 
-const s = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-export function brainModules(i: BrainInput): BrainModule[] {
+export function brainModules(i: BrainInput, t: T = makeT("es")): BrainModule[] {
   return [
     {
       label: "Investigación",
       agents: 4,
       state: i.watchlist > 0 ? "live" : "setup",
-      reason: i.watchlist > 0 ? s(i.watchlist, "producto vigilado", "productos vigilados") : "Guarda productos desde Investigación",
+      reason: i.watchlist > 0 ? t(i.watchlist === 1 ? "brain.watchOne" : "brain.watchMany", { count: i.watchlist }) : t("brain.saveProducts"),
       href: "/dashboard/research",
     },
     {
       label: "Producto y Oferta",
       agents: 4,
       state: i.products > 0 ? "live" : "setup",
-      reason: i.products > 0 ? s(i.products, "producto sincronizado", "productos sincronizados") : "Conecta Shopify para traer el catálogo",
+      reason: i.products > 0 ? t(i.products === 1 ? "brain.productsOne" : "brain.productsMany", { count: i.products }) : t("brain.connectCatalog"),
       href: "/dashboard/products",
     },
     {
       label: "Suministro",
       agents: 5,
       state: i.cjConnected ? "live" : "setup",
-      reason: i.cjConnected ? "CJ conectado" : "Conecta CJ en Integraciones",
+      reason: i.cjConnected ? t("brain.cjOn") : t("brain.cjOff"),
       href: "/dashboard/integrations",
     },
     {
@@ -58,66 +58,66 @@ export function brainModules(i: BrainInput): BrainModule[] {
       agents: 4,
       state: !i.aiConfigured ? "setup" : i.ideas30d > 0 ? "live" : "setup",
       reason: !i.aiConfigured
-        ? "Falta la clave de IA (ANTHROPIC_API_KEY)"
+        ? t("brain.noAiKey")
         : i.ideas30d > 0
-          ? s(i.ideas30d, "idea en 30 días", "ideas en 30 días")
-          : "Genera las primeras ideas",
+          ? t(i.ideas30d === 1 ? "brain.ideasOne" : "brain.ideasMany", { count: i.ideas30d })
+          : t("brain.firstIdeas"),
       href: "/dashboard/estudio-creativo",
     },
     {
       label: "Marketing",
       agents: 6,
       state: i.metaConnected ? "live" : "setup",
-      reason: i.metaConnected ? "Meta conectado" : "Conecta Meta en Integraciones",
+      reason: i.metaConnected ? t("brain.metaOn") : t("brain.metaOff"),
       href: "/dashboard/meta/campaigns",
     },
     {
       label: "Comercio / CRO",
       agents: 4,
       state: i.products > 0 ? "live" : "setup",
-      reason: i.products > 0 ? "Agente de conversión revisando el catálogo" : "Necesita productos sincronizados",
+      reason: i.products > 0 ? t("brain.croOn") : t("brain.needProducts"),
       href: "/dashboard/conversion",
     },
     {
       label: "Clientes",
       agents: 3,
       state: i.customers > 0 ? "live" : "setup",
-      reason: i.customers > 0 ? s(i.customers, "cliente", "clientes") : "Sin clientes sincronizados",
+      reason: i.customers > 0 ? t(i.customers === 1 ? "brain.customersOne" : "brain.customersMany", { count: i.customers }) : t("brain.noCustomers"),
       href: "/dashboard/customers",
     },
     {
       label: "Operaciones",
       agents: 4,
       state: i.orders7d > 0 ? "live" : "setup",
-      reason: i.orders7d > 0 ? s(i.orders7d, "orden esta semana", "órdenes esta semana") : i.shopifyConnected ? "Sin órdenes esta semana" : "Conecta Shopify",
+      reason: i.orders7d > 0 ? t(i.orders7d === 1 ? "brain.ordersOne" : "brain.ordersMany", { count: i.orders7d }) : i.shopifyConnected ? t("brain.noOrders") : t("brain.connectShopify"),
       href: "/dashboard/operations",
     },
     {
       label: "Finanzas",
       agents: 4,
       state: i.metricDays7d > 0 ? "live" : "setup",
-      reason: i.metricDays7d > 0 ? s(i.metricDays7d, "día cerrado esta semana", "días cerrados esta semana") : "El P&L se llena con las primeras ventas",
+      reason: i.metricDays7d > 0 ? t(i.metricDays7d === 1 ? "brain.daysOne" : "brain.daysMany", { count: i.metricDays7d }) : t("brain.firstSales"),
       href: "/dashboard/finanzas",
     },
     {
       label: "Inteligencia",
       agents: 6,
       state: i.metaSpendDays7d > 0 ? "live" : "setup",
-      reason: i.metaSpendDays7d > 0 ? "Atribución con gasto de Meta de esta semana" : "Necesita gasto de Meta para atribuir",
+      reason: i.metaSpendDays7d > 0 ? t("brain.attrOn") : t("brain.attrOff"),
       href: "/dashboard/competitors",
     },
     {
       label: "Riesgo",
       agents: 4,
       state: i.products > 0 ? "live" : "setup",
-      reason: i.products > 0 ? "Revisando órdenes y catálogo" : "Necesita productos sincronizados",
+      reason: i.products > 0 ? t("brain.riskOn") : t("brain.needProducts"),
       href: "/dashboard/riesgo",
     },
     {
       label: "Datos",
       agents: 4,
       state: i.auditEvents7d > 0 ? "live" : "setup",
-      reason: i.auditEvents7d > 0 ? s(i.auditEvents7d, "evento esta semana", "eventos esta semana") : "Sin actividad esta semana",
+      reason: i.auditEvents7d > 0 ? t(i.auditEvents7d === 1 ? "brain.eventsOne" : "brain.eventsMany", { count: i.auditEvents7d }) : t("brain.noActivity"),
       href: "/dashboard/actividad",
     },
   ];
