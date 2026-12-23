@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
@@ -20,6 +21,7 @@ const compareAt = (raw: unknown): number | null => {
 
 export default async function ConversionPage({ searchParams }: { searchParams: Promise<{ store?: string; todos?: string }> }) {
   const { store: requestedStoreId, todos } = await searchParams;
+  const t = await getT();
   const supabase = await createClient();
   const {
     data: { user },
@@ -29,7 +31,7 @@ export default async function ConversionPage({ searchParams }: { searchParams: P
   if (grants.length === 0) redirect("/dashboard");
   const storeId = requestedStoreId && grants.some((g) => g.storeId === requestedStoreId) ? requestedStoreId : grants[0].storeId;
   if (!hasCapability(grants, storeId, CAPABILITIES.storeRead)) {
-    return <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">No tienes acceso a esta tienda.</div>;
+    return <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">{t("common.noStoreAccess")}</div>;
   }
 
   const since = new Date();
@@ -71,7 +73,7 @@ export default async function ConversionPage({ searchParams }: { searchParams: P
             compareAtPrice: compareAt(v.raw),
             available: v.inventoryLevels.length ? v.inventoryLevels.reduce((s, l) => s + l.available, 0) : null,
           })),
-        }),
+        }, t),
         unitsSold30d,
       };
     }),
@@ -86,43 +88,43 @@ export default async function ConversionPage({ searchParams }: { searchParams: P
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Conversión"
-        title="Agente de conversión"
-        subtitle="Revisa cada producto con los datos de tu tienda y te dice qué arreglar primero. Los peor puntuados y más vendidos van arriba."
+        eyebrow={t("conv.eyebrow")}
+        title={t("conv.title")}
+        subtitle={t("conv.subtitle")}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <p className="text-xs uppercase tracking-wide text-neutral-500">Puntaje promedio</p>
+          <p className="text-xs uppercase tracking-wide text-neutral-500">{t("conv.avg")}</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-neutral-900">{avg ?? "—"}<span className="text-sm text-neutral-400">/100</span></p>
         </div>
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <p className="text-xs uppercase tracking-wide text-neutral-500">Productos con algo que arreglar</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-neutral-900">{withIssues.length} <span className="text-sm text-neutral-400">de {results.length}</span></p>
+          <p className="text-xs uppercase tracking-wide text-neutral-500">{t("conv.withIssues")}</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-neutral-900">{withIssues.length} <span className="text-sm text-neutral-400">{t("conv.of", { count: results.length })}</span></p>
         </div>
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
-          <p className="text-xs uppercase tracking-wide text-neutral-500">Problemas graves</p>
+          <p className="text-xs uppercase tracking-wide text-neutral-500">{t("conv.severe")}</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-red-700">{high}</p>
         </div>
       </div>
 
       <p className="rounded-xl border border-neutral-200 bg-white px-4 py-3 text-xs text-neutral-600">
-        Qué no mide todavía: visitas, tasa de conversión por producto y carritos abandonados (Shopify no los entrega con los permisos actuales).
-        {notSynced > 0 && ` ${notSynced} ${notSynced === 1 ? "producto aún no trae" : "productos aún no traen"} descripción y fotos: llegan en la próxima sincronización.`}
+        {t("conv.limits")}
+        {notSynced > 0 && ` ${t("conv.notSynced", { count: notSynced })}`}
       </p>
 
       <div className="flex gap-2 text-sm">
         <Link href={`/dashboard/conversion?store=${storeId}`} className={`rounded-full px-3 py-1 ${!todos ? "bg-neutral-900 text-white" : "border border-neutral-200 text-neutral-700"}`}>
-          Con problemas
+          {t("conv.filterIssues")}
         </Link>
         <Link href={`/dashboard/conversion?store=${storeId}&todos=1`} className={`rounded-full px-3 py-1 ${todos ? "bg-neutral-900 text-white" : "border border-neutral-200 text-neutral-700"}`}>
-          Todos
+          {t("conv.filterAll")}
         </Link>
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState title={results.length ? "Nada urgente" : "Sin productos"}>
-          {results.length ? "Ningún producto tiene problemas detectables con los datos actuales." : "Conecta una tienda y sincroniza productos para revisarlos."}
+        <EmptyState title={results.length ? t("conv.nothingUrgent") : t("conv.noProducts")}>
+          {results.length ? t("conv.cleanBody") : t("conv.emptyBody")}
         </EmptyState>
       ) : (
         <div className="space-y-3">
@@ -131,12 +133,12 @@ export default async function ConversionPage({ searchParams }: { searchParams: P
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-medium text-neutral-900">{r.title}</p>
-                  <p className="text-xs text-neutral-500">{r.unitsSold30d} unidades vendidas en 30 días</p>
+                  <p className="text-xs text-neutral-500">{t("conv.sold", { count: r.unitsSold30d })}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className={`font-mono text-lg font-semibold ${r.score < 50 ? "text-red-700" : r.score < 80 ? "text-amber-700" : "text-lime-700"}`}>{r.score}</span>
                   <Link href={`/dashboard/products/${r.id}?store=${storeId}`} className="rounded-md border border-neutral-200 px-3 py-1.5 text-sm text-neutral-700">
-                    Arreglar
+                    {t("conv.fix")}
                   </Link>
                 </div>
               </div>
@@ -144,7 +146,7 @@ export default async function ConversionPage({ searchParams }: { searchParams: P
                 <ul className="mt-3 space-y-2">
                   {r.findings.map((f) => (
                     <li key={f.code} className="flex gap-2 text-sm">
-                      <span className={`h-fit whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${SEV_TONE[f.severity]}`}>{f.severity}</span>
+                      <span className={`h-fit whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${SEV_TONE[f.severity]}`}>{t(`conv.sev.${f.severity}`)}</span>
                       <span>
                         <span className="text-neutral-900">{f.text}</span> <span className="text-neutral-500">{f.fix}</span>
                       </span>

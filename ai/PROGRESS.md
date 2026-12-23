@@ -1,5 +1,7 @@
 # Progress
 
+2026-12-23 — i18n: Conversion (including the rule findings) and Competitors follow the chosen language.
+
 2026-12-23 — i18n: Channels (`/dashboard/canales`) and product costs (`/dashboard/products/costos`) now follow the
 chosen language. API error messages are still Spanish.
 
