@@ -106,7 +106,13 @@ export function brainModules(i: BrainInput): BrainModule[] {
       reason: i.metaSpendDays7d > 0 ? "Atribución con gasto de Meta de esta semana" : "Necesita gasto de Meta para atribuir",
       href: "/dashboard/competitors",
     },
-    { label: "Riesgo", agents: 4, state: "soon", reason: "Aún no construido en EcomOS" },
+    {
+      label: "Riesgo",
+      agents: 4,
+      state: i.products > 0 ? "live" : "setup",
+      reason: i.products > 0 ? "Revisando órdenes y catálogo" : "Necesita productos sincronizados",
+      href: "/dashboard/riesgo",
+    },
     {
       label: "Datos",
       agents: 4,

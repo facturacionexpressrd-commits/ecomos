@@ -24,6 +24,7 @@ import {
   ScrollText,
   Clapperboard,
   Wallet,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
@@ -57,6 +58,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard/exceptions", labelKey: "nav.exceptions", icon: TriangleAlert, tone: "violet" },
   { href: "/dashboard/stores", labelKey: "nav.stores", icon: StoreIcon, tone: "violet" },
   { href: "/dashboard/integrations", labelKey: "nav.integrations", icon: Plug, tone: "violet" },
+  { href: "/dashboard/riesgo", labelKey: "nav.risk", icon: ShieldCheck, tone: "violet" },
   { href: "/dashboard/finanzas", labelKey: "nav.finance", icon: Wallet, tone: "emerald" },
   { href: "/dashboard/agents", labelKey: "nav.agents", icon: Bot, tone: "pink" },
   { href: "/dashboard/customers", labelKey: "nav.customers", icon: Users, tone: "pink" },

@@ -186,9 +186,9 @@ const RISK: Module = {
   icon: ShieldCheck,
   tone: "bg-neutral-200 text-neutral-700",
   agents: [
-    { name: "Fraud Agent", integrations: ["Stripe Radar"], status: "setup" },
-    { name: "Chargeback Agent", integrations: ["Stripe"], status: "setup" },
-    { name: "Compliance Agent", integrations: ["Claude"], status: "setup" },
+    { name: "Fraud Agent", integrations: ["Stripe Radar"], status: "live" },
+    { name: "Chargeback Agent", integrations: ["Stripe"], status: "live" },
+    { name: "Compliance Agent", integrations: ["Claude"], status: "live" },
     { name: "Spend Guard Agent", integrations: ["Meta Ads", "Postgres"], status: "live" },
   ],
 };
