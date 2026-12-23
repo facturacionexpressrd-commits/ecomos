@@ -1,5 +1,8 @@
 # Progress
 
+2026-12-23 — i18n: Brain, Activity, Brief and Architecture follow the chosen language. The nightly notification and
+email keep Spanish (no per-user language stored).
+
 2026-12-23 — i18n: Creative Studio, Finance, the approval queue and the status bar follow the chosen language.
 Text stored in the database (approval titles, ideas) is not translated.
 

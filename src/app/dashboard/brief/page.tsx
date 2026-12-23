@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getT, getLocale } from "@/lib/i18n/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
@@ -17,6 +18,8 @@ const TZ = "America/Santo_Domingo";
 export default async function BriefPage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
   const { store: requestedStoreId } = await searchParams;
 
+  const t = await getT();
+  const locale = (await getLocale()) === "en" ? "en-US" : "es-DO";
   const supabase = await createClient();
   const {
     data: { user },
@@ -31,29 +34,29 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
   if (!hasCapability(grants, storeId, CAPABILITIES.storeRead)) {
     return (
       <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">
-        No tienes acceso a esta tienda.
+        {t("briefp.noAccess")}
       </div>
     );
   }
   const canDecide = hasCapability(grants, storeId, CAPABILITIES.approvalsDecide);
 
   const now = new Date();
-  const brief = await buildBrief(storeId, now);
+  const brief = await buildBrief(storeId, now, t);
   const fmt = (n: number) =>
-    new Intl.NumberFormat("es-DO", { style: "currency", currency: brief.currency, maximumFractionDigits: 0 }).format(n);
-  const summary = briefSummary(brief, fmt);
-  const dayLabel = new Intl.DateTimeFormat("es-DO", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
+    new Intl.NumberFormat(locale, { style: "currency", currency: brief.currency, maximumFractionDigits: 0 }).format(n);
+  const summary = briefSummary(brief, fmt, t);
+  const dayLabel = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
     new Date(`${brief.day}T12:00:00Z`)
   );
-  const generatedAt = new Intl.DateTimeFormat("es-DO", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
+  const generatedAt = new Intl.DateTimeFormat(locale, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
   const q = `?store=${storeId}`;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <PageHeader
-        eyebrow={`Brief de la mañana · ${brief.storeName}`}
-        title={summary.title.replace(`Brief de ${brief.storeName}: `, "")}
-        subtitle={`Cubre el ${dayLabel} (UTC). Generado a las ${generatedAt}, hora de RD.`}
+        eyebrow={t("briefp.eyebrow", { store: brief.storeName })}
+        title={summary.title.replace(t("brief.title", { store: brief.storeName, head: "" }), "")}
+        subtitle={t("briefp.covers", { day: dayLabel, time: generatedAt })}
       />
 
       <section className="rounded-2xl bg-lime-300 p-5 text-neutral-950">
@@ -65,9 +68,9 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
       </section>
 
       <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">1 · Qué vendió ayer</p>
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("briefp.sold")}</p>
         {brief.yesterday.topSellers.length === 0 ? (
-          <p className="text-xs text-neutral-400">Sin ventas ayer.</p>
+          <p className="text-xs text-neutral-400">{t("briefp.noSales")}</p>
         ) : (
           <ul className="divide-y divide-neutral-100">
             {brief.yesterday.topSellers.map((s) => (
@@ -82,38 +85,38 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
           </ul>
         )}
         <div className="mt-2 flex justify-between border-t border-neutral-100 pt-2 text-sm font-semibold">
-          <span>{brief.yesterday.orders} órdenes</span>
+          <span>{brief.yesterday.orders} {t("briefp.orders")}</span>
           <span className="font-mono">{fmt(brief.yesterday.revenue)}</span>
         </div>
       </section>
 
       <section className="rounded-2xl border border-neutral-200 bg-white p-5">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">2 · Cuánto quedó · 7 días</p>
-          <Link href={`/dashboard/finanzas${q}`} className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900">Ver Finanzas →</Link>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("briefp.left")}</p>
+          <Link href={`/dashboard/finanzas${q}`} className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900">{t("briefp.finance")}</Link>
         </div>
         {brief.week ? (
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-sm text-neutral-600">Ingresos {fmt(brief.week.revenue)}</span>
+            <span className="text-sm text-neutral-600">{t("briefp.revenue")} {fmt(brief.week.revenue)}</span>
             <span className={`font-mono text-2xl font-semibold ${brief.week.netProfit < 0 ? "text-red-600" : "text-neutral-900"}`}>
               {fmt(brief.week.netProfit)}
-              {brief.week.marginPct !== null && <span className="ml-2 text-xs text-neutral-500">{brief.week.marginPct}% margen</span>}
+              {brief.week.marginPct !== null && <span className="ml-2 text-xs text-neutral-500">{brief.week.marginPct}% {t("briefp.margin")}</span>}
             </span>
           </div>
         ) : (
           <p className="mt-2 text-xs text-neutral-500">
-            Aún no hay días cerrados. El trabajo de las 7:00 AM cierra cada día con órdenes.
+            {t("briefp.noDays")}
           </p>
         )}
       </section>
 
       <section className="rounded-2xl border border-neutral-200 bg-white p-5">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">3 · Qué se rompió</p>
-          <Link href={`/dashboard/actividad${q}`} className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900">Ver Actividad →</Link>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("briefp.broke")}</p>
+          <Link href={`/dashboard/actividad${q}`} className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900">{t("briefp.activity")}</Link>
         </div>
         {brief.problems.length === 0 && brief.openExceptions === 0 ? (
-          <p className="mt-2 text-xs text-neutral-400">Nada en las últimas 24 h.</p>
+          <p className="mt-2 text-xs text-neutral-400">{t("briefp.nothing")}</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-1.5 text-xs">
             {brief.problems.map((p) => (
@@ -122,7 +125,7 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
             {brief.openExceptions > 0 && (
               <li>
                 <Link href={`/dashboard/exceptions${q}`} className="text-amber-700 underline">
-                  {brief.openExceptions} incidencias abiertas en pedidos
+                  {t("briefp.issues", { count: brief.openExceptions })}
                 </Link>
               </li>
             )}
@@ -131,11 +134,11 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
       </section>
 
       <ApprovalQueue
-        title="4 · Qué decidir ahora"
+        title={t("briefp.decide")}
         storeId={storeId}
         items={brief.pending.items.map((a) => ({ ...a, executes: a.actionType in EXECUTORS }))}
         canDecide={canDecide}
-        emptyText="Nada espera tu firma."
+        emptyText={t("briefp.queueEmpty")}
       />
     </div>
   );

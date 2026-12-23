@@ -1,5 +1,7 @@
 // El brief de la mañana: tipo y resumen de una línea. Puro (sin base de datos) para poder probarlo.
 
+import { makeT, type MessageKey, type T } from "@/lib/i18n";
+
 export type BriefSeller = { title: string; units: number; revenue: number };
 
 export type Brief = {
@@ -21,37 +23,38 @@ export function isQuiet(b: Brief): boolean {
   return b.yesterday.orders === 0 && b.pending.count === 0 && b.problems.length === 0 && b.openExceptions === 0;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-export function briefSummary(b: Brief, fmt: (n: number) => string): { title: string; lines: string[] } {
+export function briefSummary(b: Brief, fmt: (n: number) => string, t: T = makeT("es")): { title: string; lines: string[] } {
   const lines: string[] = [];
+  const count = (n: number, one: MessageKey, many: MessageKey) => t(n === 1 ? one : many, { count: n });
 
   lines.push(
     b.yesterday.orders === 0
-      ? "Ayer: sin ventas."
-      : `Ayer: ${plural(b.yesterday.orders, "orden", "órdenes")} · ${fmt(b.yesterday.revenue)} en ventas.`
+      ? t("brief.noSales")
+      : t("brief.sales", { orders: count(b.yesterday.orders, "brief.orderOne", "brief.orderMany"), revenue: fmt(b.yesterday.revenue) })
   );
   if (b.yesterday.topSellers[0]) {
     const top = b.yesterday.topSellers[0];
-    lines.push(`Más vendido: ${top.title} (${plural(top.units, "unidad", "unidades")}).`);
+    lines.push(t("brief.top", { title: top.title, units: count(top.units, "brief.unitOne", "brief.unitMany") }));
   }
   lines.push(
     b.week
-      ? `Utilidad neta 7 días: ${fmt(b.week.netProfit)}${b.week.marginPct === null ? "" : ` (${b.week.marginPct}% margen)`}.`
-      : "Utilidad 7 días: aún sin días cerrados."
+      ? b.week.marginPct === null
+        ? t("brief.week", { profit: fmt(b.week.netProfit) })
+        : t("brief.weekMargin", { profit: fmt(b.week.netProfit), margin: b.week.marginPct })
+      : t("brief.noWeek")
   );
-  if (b.pending.count > 0) lines.push(`${plural(b.pending.count, "decisión espera", "decisiones esperan")} tu firma.`);
-  if (b.problems.length > 0) lines.push(`${plural(b.problems.length, "problema", "problemas")} en las últimas 24 h.`);
-  if (b.openExceptions > 0) lines.push(`${plural(b.openExceptions, "incidencia abierta", "incidencias abiertas")} en pedidos.`);
+  if (b.pending.count > 0) lines.push(count(b.pending.count, "brief.waitOne", "brief.waitMany"));
+  if (b.problems.length > 0) lines.push(count(b.problems.length, "brief.problemOne", "brief.problemMany"));
+  if (b.openExceptions > 0) lines.push(count(b.openExceptions, "brief.issueOne", "brief.issueMany"));
 
   const head =
     b.pending.count > 0
-      ? `${plural(b.pending.count, "decisión", "decisiones")} esperando`
+      ? count(b.pending.count, "brief.headOne", "brief.headMany")
       : b.problems.length > 0
-        ? "revisar problemas"
+        ? t("brief.headProblems")
         : b.yesterday.orders > 0
-          ? `${fmt(b.yesterday.revenue)} ayer`
-          : "todo en calma";
+          ? t("brief.headSales", { revenue: fmt(b.yesterday.revenue) })
+          : t("brief.headCalm");
 
-  return { title: `Brief de ${b.storeName}: ${head}`, lines };
+  return { title: t("brief.title", { store: b.storeName, head }), lines };
 }
