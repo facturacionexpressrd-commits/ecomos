@@ -15,6 +15,11 @@ const META_MAX = 160;
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
+/** Productos activos que aún no traen descripción: no se revisan y hay que decirlo. */
+export function unsyncedCount(products: StoreProduct[]): number {
+  return products.filter((p) => (p.status ?? "").toUpperCase() === "ACTIVE" && !usable(p)).length;
+}
+
 // Sin descriptionHtml el producto aún no se ha sincronizado con estos campos: no se opina.
 const usable = (p: StoreProduct) => (p.status ?? "").toUpperCase() === "ACTIVE" && typeof obj(p.raw).descriptionHtml === "string";
 

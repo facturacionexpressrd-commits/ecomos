@@ -936,6 +936,8 @@ export const es = {
   "seo.subtitle": "Qué corregir en la ficha de cada producto activo para aparecer en Google y vender mejor. Los cambios se hacen en Shopify.",
   "seo.seoTitle": "Buscadores (SEO)",
   "seo.uxTitle": "Experiencia en la ficha",
+  "seo.unsynced": "{count} productos activos aún no traen descripción desde Shopify y no se revisaron.",
+  "seo.nothingChecked": "Nada revisado todavía",
   "seo.clean": "Nada que corregir",
   "seo.cleanBody": "Se revisan los productos activos ya sincronizados.",
   "seo.suggestion": "Meta descripción sugerida (tomada de tu texto)",

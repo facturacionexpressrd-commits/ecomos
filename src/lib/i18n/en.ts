@@ -934,6 +934,8 @@ export const en: Record<keyof typeof es, string> = {
   "seo.subtitle": "What to fix on each active product page to show up on Google and sell better. Changes are made in Shopify.",
   "seo.seoTitle": "Search (SEO)",
   "seo.uxTitle": "Product page experience",
+  "seo.unsynced": "{count} active products haven't pulled their description from Shopify yet and weren't checked.",
+  "seo.nothingChecked": "Nothing checked yet",
   "seo.clean": "Nothing to fix",
   "seo.cleanBody": "Active, synced products are checked.",
   "seo.suggestion": "Suggested meta description (taken from your text)",
