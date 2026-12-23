@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { getT } from "@/lib/i18n/server";
 import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
-import { checkSeo, checkUx } from "@/lib/storefront/checks";
+import { checkSeo, checkUx, unsyncedCount } from "@/lib/storefront/checks";
 
 // SEO Agent y UX Agent: qué corregir en la ficha de cada producto activo. Solo lee.
 
@@ -37,6 +37,8 @@ export default async function StorefrontPage({ searchParams }: { searchParams: P
   const products = rows.map((p) => ({ ...p, variantTitles: p.variants.map((v) => v.title) }));
   const seo = checkSeo(products);
   const ux = checkUx(products);
+  const unsynced = unsyncedCount(products);
+  const checked = products.filter((p) => (p.status ?? "").toUpperCase() === "ACTIVE").length - unsynced;
   const q = `?store=${storeId}`;
 
   const sections = [
@@ -55,6 +57,11 @@ export default async function StorefrontPage({ searchParams }: { searchParams: P
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow={t("seo.eyebrow")} title={t("nav.seo")} subtitle={t("seo.subtitle")} />
+      {unsynced > 0 && (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-800">
+          {t("seo.unsynced", { count: unsynced })}
+        </p>
+      )}
       {sections.map((s) => (
         <section key={s.key} className="rounded-2xl border border-neutral-200 bg-white">
           <header className="border-b border-neutral-100 px-5 py-3">
@@ -63,7 +70,7 @@ export default async function StorefrontPage({ searchParams }: { searchParams: P
             </p>
           </header>
           {s.items.length === 0 ? (
-            <EmptyState title={t(products.length ? "seo.clean" : "risk.noProducts")}>{t("seo.cleanBody")}</EmptyState>
+            <EmptyState title={t(checked > 0 ? "seo.clean" : "seo.nothingChecked")}>{t("seo.cleanBody")}</EmptyState>
           ) : (
             <ul className="divide-y divide-neutral-100">
               {s.items.map((r) => (
