@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
@@ -17,6 +18,7 @@ export default async function BulkCostsPage({
   const { store: requestedStoreId, todos } = await searchParams;
   const showAll = todos === "1";
 
+  const t = await getT();
   const supabase = await createClient();
   const {
     data: { user },
@@ -31,7 +33,7 @@ export default async function BulkCostsPage({
   if (!hasCapability(grants, storeId, CAPABILITIES.storeRead)) {
     return (
       <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">
-        No tienes acceso a esta tienda.
+        {t("common.noStoreAccess")}
       </div>
     );
   }
@@ -60,7 +62,7 @@ export default async function BulkCostsPage({
     variantId: v.id,
     productId: v.product.id,
     productTitle: v.product.title,
-    variantTitle: v.title ?? "Única",
+    variantTitle: v.title ?? t("costs.single"),
     sku: v.sku,
     price: v.price ? Number(v.price) : 0,
     cost: v.cost ? v.cost.toNumber() : null,
@@ -71,12 +73,12 @@ export default async function BulkCostsPage({
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <PageHeader
-        eyebrow="Producto y Oferta · costos"
-        title="Costos por variante"
-        subtitle="Lo que te cuesta cada unidad (producto + envío del proveedor). Con esto EcomOS calcula tu utilidad real."
+        eyebrow={t("costs.eyebrow")}
+        title={t("costs.title")}
+        subtitle={t("costs.subtitle")}
         action={
           <span className="rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white">
-            {total - missing} de {total} con costo
+            {t("costs.withCost", { done: total - missing, total })}
           </span>
         }
       />
@@ -86,35 +88,35 @@ export default async function BulkCostsPage({
           href={`/dashboard/products/costos${q}`}
           className={`rounded-full px-3 py-1 ${!showAll ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600"}`}
         >
-          Sin costo · {missing}
+          {t("costs.without", { count: missing })}
         </Link>
         <Link
           href={`/dashboard/products/costos${q}&todos=1`}
           className={`rounded-full px-3 py-1 ${showAll ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-600"}`}
         >
-          Todas · {total}
+          {t("costs.all", { count: total })}
         </Link>
         <span className="text-neutral-400">
-          Si cargas “Costo por artículo” en Shopify, EcomOS lo trae solo en la próxima sincronización.
+          {t("costs.shopifyHint")}
         </span>
       </div>
 
       {!canEdit && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
-          Tu rol puede ver los costos pero no cambiarlos.
+          {t("costs.readOnly")}
         </p>
       )}
 
       {rows.length === 0 ? (
-        <EmptyState title={showAll ? "No hay variantes" : "Todas las variantes tienen costo"}>
+        <EmptyState title={showAll ? t("costs.noVariants") : t("costs.allHaveCost")}>
           {showAll
-            ? "Conecta y sincroniza una tienda de Shopify para traer el catálogo."
-            : "La utilidad de Finanzas y del brief ya usa costos reales."}
+            ? t("costs.connect")
+            : t("costs.ready")}
         </EmptyState>
       ) : (
         <BulkCostEditor storeId={storeId} rows={rows} currency={latestOrder?.currency ?? "USD"} canEdit={canEdit} />
       )}
-      {rows.length === 500 && <p className="text-[11px] text-neutral-400">Mostrando las primeras 500 variantes.</p>}
+      {rows.length === 500 && <p className="text-[11px] text-neutral-400">{t("costs.first500")}</p>}
     </div>
   );
 }
