@@ -1654,4 +1654,5 @@ export const es = {
   "home.net": "Utilidad neta",
   "home.recent": "Actividad reciente",
   "home.noActivity": "Todavía no hay actividad en esta tienda.",
+  "chat.deleteConversation": "Eliminar conversación",
 } as const;

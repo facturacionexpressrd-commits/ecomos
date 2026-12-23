@@ -1652,4 +1652,5 @@ export const en: Record<keyof typeof es, string> = {
   "home.net": "Net profit",
   "home.recent": "Recent activity",
   "home.noActivity": "No activity in this store yet.",
+  "chat.deleteConversation": "Delete conversation",
 };
