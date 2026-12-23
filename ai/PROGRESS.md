@@ -1,5 +1,8 @@
 # Progress
 
+2026-12-23 — i18n: Channels (`/dashboard/canales`) and product costs (`/dashboard/products/costos`) now follow the
+chosen language. API error messages are still Spanish.
+
 2026-12-23 — Demand (`/dashboard/demanda`), Retention (`/dashboard/retencion`), QC + Negotiation
 (`/dashboard/proveedores`): rule-based, read-only, drafts only (nothing is sent). No schema change.
 

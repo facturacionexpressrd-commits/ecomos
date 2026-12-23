@@ -7,6 +7,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Save } from "lucide-react";
+import { useLocale, useT } from "@/lib/i18n/client";
 
 export type CostRow = {
   variantId: string;
@@ -32,6 +33,8 @@ export function BulkCostEditor({
   canEdit: boolean;
 }) {
   const router = useRouter();
+  const t = useT();
+  const locale = useLocale() === "en" ? "en-US" : "es-DO";
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(rows.map((r) => [r.variantId, toInput(r.cost)]))
   );
@@ -40,7 +43,7 @@ export function BulkCostEditor({
   const [, startTransition] = useTransition();
 
   const fmt = (n: number) =>
-    new Intl.NumberFormat("es-DO", { style: "currency", currency, maximumFractionDigits: 2 }).format(n);
+    new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 2 }).format(n);
 
   const changed = useMemo(
     () => rows.filter((r) => (values[r.variantId] ?? "").trim() !== toInput(r.cost)),
@@ -78,10 +81,10 @@ export function BulkCostEditor({
         setMessage({ ok: false, text: body.error ?? `Error ${res.status}` });
         return;
       }
-      setMessage({ ok: true, text: `Guardados ${body.saved} costos.` });
+      setMessage({ ok: true, text: t("costs.saved", { count: body.saved ?? 0 }) });
       startTransition(() => router.refresh());
     } catch {
-      setMessage({ ok: false, text: "Sin conexión. Intenta de nuevo." });
+      setMessage({ ok: false, text: t("costs.offline") });
     } finally {
       setBusy(false);
     }
@@ -91,7 +94,7 @@ export function BulkCostEditor({
     <section className="rounded-2xl border border-neutral-200 bg-white">
       <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-2xl border-b border-neutral-100 bg-white px-5 py-3">
         <p className="text-xs text-neutral-500">
-          {changed.length === 0 ? "Sin cambios" : `${changed.length} cambios sin guardar`}
+          {changed.length === 0 ? t("costs.noChanges") : t("costs.unsaved", { count: changed.length })}
           {message && <span className={`ml-3 font-medium ${message.ok ? "text-emerald-700" : "text-red-600"}`}>{message.text}</span>}
         </p>
         <button
@@ -101,7 +104,7 @@ export function BulkCostEditor({
           className="flex items-center gap-1.5 rounded-full bg-lime-300 px-4 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-lime-400 disabled:opacity-40"
         >
           {busy ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-          Guardar cambios
+          {t("costs.save")}
         </button>
       </header>
 
@@ -114,7 +117,7 @@ export function BulkCostEditor({
                 <p className="text-sm font-semibold text-neutral-900">{first.productTitle}</p>
                 {group.length > 1 && canEdit && (
                   <label className="flex items-center gap-2 text-[11px] text-neutral-500">
-                    Mismo costo para las {group.length}:
+                    {t("costs.sameCost", { count: group.length })}
                     <input
                       type="number"
                       min={0}
@@ -146,8 +149,8 @@ export function BulkCostEditor({
                             step="0.01"
                             value={values[r.variantId] ?? ""}
                             disabled={!canEdit}
-                            placeholder="costo"
-                            aria-label={`Costo de ${r.productTitle} ${r.variantTitle}`}
+                            placeholder={t("costs.placeholder")}
+                            aria-label={t("costs.aria", { name: `${r.productTitle} ${r.variantTitle}` })}
                             onChange={(e) => setValues((prev) => ({ ...prev, [r.variantId]: e.target.value }))}
                             className="w-24 rounded-md border border-neutral-200 px-2 py-1 text-right font-mono text-xs text-neutral-900 disabled:opacity-50"
                           />
