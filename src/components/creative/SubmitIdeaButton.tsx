@@ -4,10 +4,12 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n/client";
 import { Send, Loader2 } from "lucide-react";
 
 export function SubmitIdeaButton({ storeId, ideaId, disabled }: { storeId: string; ideaId: string; disabled?: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -28,7 +30,7 @@ export function SubmitIdeaButton({ storeId, ideaId, disabled }: { storeId: strin
       }
       startTransition(() => router.refresh());
     } catch {
-      setError("Sin conexión");
+      setError(t("gen.submitOffline"));
     } finally {
       setBusy(false);
     }
@@ -43,7 +45,7 @@ export function SubmitIdeaButton({ storeId, ideaId, disabled }: { storeId: strin
         className="flex items-center gap-1 rounded-full bg-lime-300 px-3 py-1 text-[11px] font-semibold text-neutral-950 hover:bg-lime-400 disabled:opacity-40"
       >
         {busy ? <Loader2 size={11} className="animate-spin" /> : <Send size={11} />}
-        Enviar a aprobación
+        {t("gen.submit")}
       </button>
       {error && <span className="text-[10px] text-red-600">{error}</span>}
     </div>

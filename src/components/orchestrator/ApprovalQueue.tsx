@@ -8,6 +8,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, X, Loader2 } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
 
 export type PendingApproval = {
   id: string;
@@ -32,19 +33,14 @@ const PRIORITY_TONE: Record<string, string> = {
   low: "bg-neutral-100 text-neutral-600",
 };
 
-const PRIORITY_ES: Record<string, string> = {
-  critical: "crítica",
-  high: "alta",
-  medium: "media",
-  low: "baja",
-};
+const PRIORITIES = ["critical", "high", "medium", "low"] as const;
 
 export function ApprovalQueue({
   title,
   storeId,
   items,
   canDecide,
-  emptyText = "No hay decisiones pendientes. El trabajo nocturno propone nuevas cada mañana.",
+  emptyText,
 }: {
   title: string;
   storeId: string;
@@ -52,6 +48,7 @@ export function ApprovalQueue({
   canDecide: boolean;
   emptyText?: string;
 }) {
+  const t = useT();
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const stateOf = (id: string): RowState => rows[id] ?? { kind: "idle" };
   const set = (id: string, s: RowState) => setRows((prev) => ({ ...prev, [id]: s }));
@@ -71,13 +68,13 @@ export function ApprovalQueue({
       }
       const message =
         decision === "rejected"
-          ? "Rechazada"
+          ? t("queue.rejected")
           : body.executed
-            ? "Aprobada y ejecutada"
-            : "Aprobada · queda registrada, sin ejecución automática";
+            ? t("queue.executed")
+            : t("queue.recorded");
       set(item.id, { kind: "done", ok: true, message });
     } catch {
-      set(item.id, { kind: "done", ok: false, message: "Sin conexión. Intenta de nuevo." });
+      set(item.id, { kind: "done", ok: false, message: t("queue.offline") });
     }
   }
 
@@ -89,16 +86,16 @@ export function ApprovalQueue({
         <div className="flex items-center gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{title}</p>
           <span className="whitespace-nowrap rounded-full bg-pink-50 px-2 py-0.5 text-[10px] font-semibold text-pink-700">
-            {waiting} esperando
+            {t("queue.waiting", { count: waiting })}
           </span>
         </div>
         <Link href={`/dashboard/approvals?store=${storeId}`} className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900">
-          Ver todas →
+          {t("queue.seeAll")}
         </Link>
       </header>
 
       {items.length === 0 ? (
-        <p className="px-5 py-8 text-center text-xs text-neutral-400">{emptyText}</p>
+        <p className="px-5 py-8 text-center text-xs text-neutral-400">{emptyText ?? t("queue.empty")}</p>
       ) : (
         <ul className="divide-y divide-neutral-100">
           {items.map((item) => {
@@ -109,12 +106,12 @@ export function ApprovalQueue({
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-medium text-neutral-900">{item.title}</p>
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${PRIORITY_TONE[item.priority] ?? PRIORITY_TONE.low}`}>
-                      {PRIORITY_ES[item.priority] ?? item.priority}
+                      {PRIORITIES.includes(item.priority as (typeof PRIORITIES)[number]) ? t(`queue.priority.${item.priority as (typeof PRIORITIES)[number]}`) : item.priority}
                     </span>
                   </div>
                   <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{item.description}</p>
                   {item.executes && s.kind !== "done" && (
-                    <p className="mt-1 text-[11px] font-medium text-amber-700">Al aprobar se aplica en Meta.</p>
+                    <p className="mt-1 text-[11px] font-medium text-amber-700">{t("queue.applies")}</p>
                   )}
                   {s.kind === "done" && (
                     <p className={`mt-1 text-[11px] font-medium ${s.ok ? "text-emerald-700" : "text-red-600"}`}>{s.message}</p>
@@ -132,14 +129,14 @@ export function ApprovalQueue({
                           onClick={() => decide(item, "approved")}
                           className="rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-semibold text-lime-300 hover:bg-neutral-800"
                         >
-                          Confirmar
+                          {t("queue.confirm")}
                         </button>
                         <button
                           type="button"
                           onClick={() => set(item.id, { kind: "idle" })}
                           className="rounded-full px-2 py-1 text-[11px] text-neutral-500 hover:bg-neutral-100"
                         >
-                          Cancelar
+                          {t("queue.cancel")}
                         </button>
                       </>
                     ) : (
@@ -150,13 +147,13 @@ export function ApprovalQueue({
                           onClick={() => set(item.id, { kind: "confirm" })}
                           className="flex items-center gap-1 rounded-full bg-lime-300 px-3 py-1 text-[11px] font-semibold text-neutral-950 hover:bg-lime-400 disabled:opacity-40"
                         >
-                          <Check size={11} strokeWidth={2.5} /> Aprobar
+                          <Check size={11} strokeWidth={2.5} /> {t("queue.approve")}
                         </button>
                         <button
                           type="button"
                           disabled={!canDecide}
                           onClick={() => decide(item, "rejected")}
-                          aria-label="Rechazar"
+                          aria-label={t("queue.reject")}
                           className="rounded-full border border-neutral-200 p-1 text-neutral-500 hover:bg-neutral-50 disabled:opacity-40"
                         >
                           <X size={12} />
@@ -173,7 +170,7 @@ export function ApprovalQueue({
 
       {!canDecide && items.length > 0 && (
         <p className="border-t border-neutral-100 px-5 py-2.5 text-[11px] text-neutral-400">
-          Tu rol puede ver estas decisiones pero no aprobarlas.
+          {t("queue.readOnly")}
         </p>
       )}
     </section>
