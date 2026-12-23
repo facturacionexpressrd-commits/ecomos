@@ -2,16 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n/client";
 
 async function postJson(url: string, payload: Record<string, unknown>) {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown> & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? "No se pudo completar");
+  if (!res.ok) throw new Error(data.error ?? "");
   return data;
 }
 
 export function AnalyzeButton({ storeId }: { storeId: string }) {
   const router = useRouter();
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -25,14 +27,14 @@ export function AnalyzeButton({ storeId }: { storeId: string }) {
             await postJson("/api/voice/analyze", { storeId });
             router.refresh();
           } catch (e) {
-            setError(e instanceof Error ? e.message : "No se pudo analizar");
+            setError((e instanceof Error && e.message) || t("voice.analyzeFail"));
           } finally {
             setBusy(false);
           }
         }}
         className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
       >
-        {busy ? "Analizando…" : "Analizar con IA"}
+        {busy ? t("voice.analyzing") : t("voice.analyze")}
       </button>
       {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
@@ -41,6 +43,7 @@ export function AnalyzeButton({ storeId }: { storeId: string }) {
 
 export function ReviewImport({ storeId }: { storeId: string }) {
   const router = useRouter();
+  const t = useT();
   const [source, setSource] = useState("judgeme");
   const [csv, setCsv] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,7 +52,7 @@ export function ReviewImport({ storeId }: { storeId: string }) {
   return (
     <div className="space-y-2">
       <p className="text-xs text-neutral-500">
-        Exporta las reseñas desde tu app (Judge.me: Settings → Import/Export → Export reviews; Loox: Reviews → Export) y abre el CSV o arrástralo aquí. Necesita una columna con el texto (body, review o content); rating, fecha, nombre y handle del producto se usan si vienen. Los correos se ignoran.
+        {t("voice.help")}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <select value={source} onChange={(e) => setSource(e.target.value)} className="rounded-md border border-neutral-200 bg-white p-2 text-sm">
@@ -57,7 +60,7 @@ export function ReviewImport({ storeId }: { storeId: string }) {
           <option value="loox">Loox</option>
           <option value="stamped">Stamped</option>
           <option value="shopify">Shopify Product Reviews</option>
-          <option value="csv">Otro CSV</option>
+          <option value="csv">{t("voice.otherCsv")}</option>
         </select>
         <input
           type="file"
@@ -77,18 +80,18 @@ export function ReviewImport({ storeId }: { storeId: string }) {
           setMsg(null);
           try {
             const d = await postJson("/api/voice/reviews", { storeId, csv, source });
-            setMsg({ ok: true, text: `Importadas ${d.imported}. Ya existían ${d.duplicates}. Sin texto: ${d.skipped}.` });
+            setMsg({ ok: true, text: t("voice.imported", { imported: Number(d.imported), duplicates: Number(d.duplicates), skipped: Number(d.skipped) }) });
             setCsv("");
             router.refresh();
           } catch (e) {
-            setMsg({ ok: false, text: e instanceof Error ? e.message : "No se pudo importar" });
+            setMsg({ ok: false, text: (e instanceof Error && e.message) || t("voice.importFail") });
           } finally {
             setBusy(false);
           }
         }}
         className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
       >
-        {busy ? "Importando…" : "Importar reseñas"}
+        {busy ? t("voice.importing") : t("voice.importButton")}
       </button>
       {msg && <p className={`text-sm ${msg.ok ? "text-lime-800" : "text-red-600"}`}>{msg.text}</p>}
     </div>
