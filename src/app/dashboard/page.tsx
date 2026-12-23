@@ -12,7 +12,7 @@ import { ModuleHub } from "@/components/orchestrator/ModuleHub";
 import { DailyPnL, type BestSeller, type PnLLine } from "@/components/orchestrator/DailyPnL";
 import { NextActions, type NextAction } from "@/components/orchestrator/NextActions";
 import { AgentTerminal, type AgentRunLine } from "@/components/orchestrator/AgentTerminal";
-import { getT } from "@/lib/i18n/server";
+import { getT, getLocale } from "@/lib/i18n/server";
 import { describeActivity } from "@/lib/activity";
 import { buildPeriodPnl } from "@/lib/finance/period-pnl";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
@@ -26,6 +26,7 @@ export default async function OrchestratorPage({
 }) {
   const { store: requestedStoreId } = await searchParams;
   const t = await getT();
+  const locale = (await getLocale()) === "en" ? "en-US" : "es-DO";
 
   const supabase = await createClient();
   const {
@@ -158,10 +159,10 @@ export default async function OrchestratorPage({
   const netProfit = pnl.netProfit;
 
   const costs: PnLLine[] = [
-    { label: "Producto y COGS", value: cogsCost, tone: "cost" },
-    { label: "Gasto en pauta", value: adSpend, tone: "cost" },
-    { label: "Comisiones de pago", value: feesCost, tone: "cost" },
-    { label: "Devoluciones", value: refundsCost, tone: "cost" },
+    { label: t("home.cost.cogs"), value: cogsCost, tone: "cost" },
+    { label: t("home.cost.ads"), value: adSpend, tone: "cost" },
+    { label: t("home.cost.fees"), value: feesCost, tone: "cost" },
+    { label: t("home.cost.refunds"), value: refundsCost, tone: "cost" },
   ];
 
   // Aggregate best-sellers by product in app code. Prisma can't groupBy across a nested relation
@@ -186,7 +187,7 @@ export default async function OrchestratorPage({
     rationale: a.executiveExplanation,
   }));
 
-  const fmtWhen = new Intl.DateTimeFormat("es-DO", {
+  const fmtWhen = new Intl.DateTimeFormat(locale, {
     timeZone: "America/Santo_Domingo",
     day: "numeric",
     month: "short",
@@ -208,8 +209,8 @@ export default async function OrchestratorPage({
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow={store.name}
-        title="Orquestador"
-        subtitle="El COO que nunca duerme. 12 módulos, un sistema, cada decisión que gasta dinero pasa por ti."
+        title={t("home.title")}
+        subtitle={t("home.subtitle")}
         action={
           <div className="flex items-center gap-3">
             <StatusPill status={store.status} />
@@ -229,7 +230,7 @@ export default async function OrchestratorPage({
         <DailyPnL
           storeName={store.name}
           date={latestMetrics?.date ?? new Date()}
-          periodLabel="P&L · últimos 7 días"
+          periodLabel={t("home.period")}
           revenue={revenue}
           costs={costs}
           netProfit={netProfit}

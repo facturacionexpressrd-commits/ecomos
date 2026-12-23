@@ -13,6 +13,8 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
+import { getT } from "@/lib/i18n/server";
+import { moduleName } from "@/lib/i18n/module-name";
 
 type Module = {
   n: string;
@@ -37,24 +39,24 @@ const MODULES: Module[] = [
   { n: "12", label: "Riesgo y Cumplimiento", icon: ShieldCheck, tone: "bg-neutral-200 text-neutral-700" },
 ];
 
-export function ModuleHub() {
+export async function ModuleHub() {
+  const t = await getT();
   return (
     <section className="rounded-2xl border border-neutral-200 bg-white p-6">
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">
-            Orquestador — conecta los 12 módulos
+            {t("home.hubEyebrow")}
           </p>
           <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl">
             AI Orchestrator
           </h2>
           <p className="mt-1 text-sm text-neutral-600">
-            El COO que nunca duerme. 12 módulos cableados en un solo sistema que comparten datos
-            y se pasan trabajo. Un humano en cada decisión que gasta dinero.
+            {t("home.hubBody")}
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-lime-300 px-3 py-1 text-xs font-semibold text-neutral-950">
-          12 módulos
+          {t("home.modules")}
         </span>
       </div>
 
@@ -69,7 +71,7 @@ export function ModuleHub() {
             </span>
             <div className="flex flex-col leading-tight">
               <span className="font-mono text-[10px] text-neutral-500">{m.n}</span>
-              <span className="text-[11px] font-medium text-neutral-800">{m.label}</span>
+              <span className="text-[11px] font-medium text-neutral-800">{m.label === "Riesgo y Cumplimiento" ? t("home.riskFull") : moduleName(t, m.label)}</span>
             </div>
           </div>
         ))}
