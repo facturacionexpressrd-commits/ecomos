@@ -2,6 +2,8 @@
 // que ya sincroniza Shopify y las ventas reales. No inventa métricas: lo que no podemos medir
 // (sesiones, carritos abandonados) no aparece como hallazgo. Puro; probado en tests/cro.test.ts.
 
+import { makeT, type T } from "@/lib/i18n";
+
 export type CroSeverity = "alta" | "media" | "baja";
 
 export type CroFinding = { code: string; severity: CroSeverity; text: string; fix: string };
@@ -32,7 +34,7 @@ export function plainText(html: string): string {
 
 const WEIGHT: Record<CroSeverity, number> = { alta: 25, media: 12, baja: 5 };
 
-export function checkProduct(p: CroProductInput): CroProductResult {
+export function checkProduct(p: CroProductInput, t: T = makeT("es")): CroProductResult {
   const raw = obj(p.raw);
   const findings: CroFinding[] = [];
   // Los campos de conversión llegaron con la sincronización de dic-2026: sin ellos no opinamos.
@@ -41,37 +43,37 @@ export function checkProduct(p: CroProductInput): CroProductResult {
 
   if (synced) {
     const words = plainText(String(raw.descriptionHtml)).split(" ").filter(Boolean).length;
-    if (words === 0) add("no_description", "alta", "No tiene descripción.", "Escribe una descripción con beneficios, medidas y materiales (el generador de copy la redacta).");
-    else if (words < 40) add("short_description", "media", `La descripción es muy corta (${words} palabras).`, "Amplíala a 80–200 palabras: qué resuelve, para quién, medidas, envío y devoluciones.");
+    if (words === 0) add("no_description", "alta", t("cro.noDescription"), t("cro.noDescriptionFix"));
+    else if (words < 40) add("short_description", "media", t("cro.shortDescription", { count: words }), t("cro.shortDescriptionFix"));
 
     const media = obj(raw.mediaCount).count;
     const mediaCount = typeof media === "number" ? media : null;
-    if (mediaCount === 0) add("no_images", "alta", "No tiene fotos.", "Sube al menos 4 fotos: producto solo, en uso, detalle y escala.");
-    else if (mediaCount !== null && mediaCount < 3) add("few_images", "media", `Solo tiene ${mediaCount} ${mediaCount === 1 ? "foto" : "fotos"}.`, "Llega a 4–6 fotos o un video corto en uso.");
+    if (mediaCount === 0) add("no_images", "alta", t("cro.noImages"), t("cro.noImagesFix"));
+    else if (mediaCount !== null && mediaCount < 3) add("few_images", "media", mediaCount === 1 ? t("cro.oneImage") : t("cro.fewImages", { count: mediaCount }), t("cro.fewImagesFix"));
 
     const seo = obj(raw.seo);
-    if (!seo.description) add("no_seo_description", "baja", "Sin meta descripción para Google.", "Agrega una meta descripción de ~150 caracteres con la palabra clave principal.");
+    if (!seo.description) add("no_seo_description", "baja", t("cro.noSeo"), t("cro.noSeoFix"));
   }
 
-  if (p.title.length > 80) add("long_title", "baja", `El título es largo (${p.title.length} caracteres).`, "Déjalo en menos de 70 caracteres: nombre + beneficio principal.");
+  if (p.title.length > 80) add("long_title", "baja", t("cro.longTitle", { count: p.title.length }), t("cro.longTitleFix"));
 
   const active = (p.status ?? "").toUpperCase() === "ACTIVE";
   const tracked = p.variants.filter((v) => v.available !== null);
   if (active && tracked.length > 0 && tracked.every((v) => (v.available ?? 0) <= 0)) {
-    add("out_of_stock", "alta", "Está activo pero sin inventario en ninguna variante.", "Repón inventario o ocúltalo para no gastar pauta en un producto agotado.");
+    add("out_of_stock", "alta", t("cro.outOfStock"), t("cro.outOfStockFix"));
   } else if (active && tracked.some((v) => (v.available ?? 0) <= 0)) {
-    add("variant_out_of_stock", "baja", "Algunas variantes están agotadas.", "Repón o desactiva esas variantes.");
+    add("variant_out_of_stock", "baja", t("cro.variantOut"), t("cro.variantOutFix"));
   }
 
   const priced = p.variants.filter((v) => v.price !== null && v.cost !== null && v.price > 0);
   const thin = priced.filter((v) => (v.price! - v.cost!) / v.price! < 0.3);
-  if (thin.length) add("thin_margin", "media", `${thin.length} ${thin.length === 1 ? "variante deja" : "variantes dejan"} menos de 30% de margen antes de pauta.`, "Sube el precio o busca mejor costo: con pauta, ese margen suele dar pérdida.");
-  if (p.variants.some((v) => v.cost === null)) add("missing_cost", "baja", "Falta el costo de alguna variante.", "Carga el costo para medir el margen real.");
+  if (thin.length) add("thin_margin", "media", thin.length === 1 ? t("cro.thinOne") : t("cro.thinMany", { count: thin.length }), t("cro.thinFix"));
+  if (p.variants.some((v) => v.cost === null)) add("missing_cost", "baja", t("cro.missingCost"), t("cro.missingCostFix"));
   if (p.variants.some((v) => v.compareAtPrice !== null && v.price !== null && v.compareAtPrice <= v.price)) {
-    add("bad_compare_at", "baja", "El precio tachado es igual o menor que el precio.", "Corrige o quita el precio tachado: confunde al cliente.");
+    add("bad_compare_at", "baja", t("cro.compareAt"), t("cro.compareAtFix"));
   }
 
-  if (active && p.unitsSold30d === 0) add("no_sales_30d", "media", "Activo y sin ventas en 30 días.", "Revisa foto principal, precio y oferta; si sigue igual, deja de anunciarlo.");
+  if (active && p.unitsSold30d === 0) add("no_sales_30d", "media", t("cro.noSales"), t("cro.noSalesFix"));
 
   findings.sort((a, b) => WEIGHT[b.severity] - WEIGHT[a.severity]);
   const score = Math.max(0, 100 - findings.reduce((s, f) => s + WEIGHT[f.severity], 0));
