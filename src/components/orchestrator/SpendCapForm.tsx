@@ -4,10 +4,12 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n/client";
 import { ShieldCheck, Loader2 } from "lucide-react";
 
 export function SpendCapForm({ storeId, cap, canEdit }: { storeId: string; cap: number | null; canEdit: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [value, setValue] = useState(cap === null ? "" : String(cap));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -28,10 +30,10 @@ export function SpendCapForm({ storeId, cap, canEdit }: { storeId: string; cap: 
         setMessage({ ok: false, text: body.error ?? `Error ${res.status}` });
         return;
       }
-      setMessage({ ok: true, text: body.cap === null ? "Límite quitado." : "Límite guardado." });
+      setMessage({ ok: true, text: body.cap === null ? t("cap.removed") : t("cap.saved") });
       startTransition(() => router.refresh());
     } catch {
-      setMessage({ ok: false, text: "Sin conexión." });
+      setMessage({ ok: false, text: t("cap.offline") });
     } finally {
       setBusy(false);
     }
@@ -41,11 +43,10 @@ export function SpendCapForm({ storeId, cap, canEdit }: { storeId: string; cap: 
     <section className="rounded-2xl border border-neutral-200 bg-white p-5">
       <div className="flex items-center gap-2">
         <ShieldCheck size={14} className="text-neutral-500" />
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Spend Guard · límite diario de pauta</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("cap.title")}</p>
       </div>
       <p className="mt-1 text-xs text-neutral-500">
-        Si Meta gasta más que esto en un día, te avisa. Si tus presupuestos activos suman más, propone bajarlos y tú
-        apruebas. Nunca pausa nada solo. Usa la moneda de tu cuenta de Meta.
+        {t("cap.help")}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
@@ -54,12 +55,12 @@ export function SpendCapForm({ storeId, cap, canEdit }: { storeId: string; cap: 
           step="1"
           value={value}
           disabled={!canEdit}
-          placeholder="Sin límite"
-          aria-label="Límite diario de pauta"
+          placeholder={t("cap.none")}
+          aria-label={t("cap.aria")}
           onChange={(e) => setValue(e.target.value)}
           className="w-36 rounded-lg border border-neutral-200 px-3 py-1.5 text-right font-mono text-sm text-neutral-900 disabled:opacity-50"
         />
-        <span className="text-xs text-neutral-500">por día</span>
+        <span className="text-xs text-neutral-500">{t("cap.perDay")}</span>
         <button
           type="button"
           onClick={save}
@@ -67,11 +68,11 @@ export function SpendCapForm({ storeId, cap, canEdit }: { storeId: string; cap: 
           className="flex items-center gap-1 rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-lime-300 hover:bg-neutral-800 disabled:opacity-40"
         >
           {busy && <Loader2 size={12} className="animate-spin" />}
-          Guardar
+          {t("cap.save")}
         </button>
         {message && <span className={`text-xs ${message.ok ? "text-emerald-700" : "text-red-600"}`}>{message.text}</span>}
       </div>
-      {!canEdit && <p className="mt-2 text-[11px] text-neutral-400">Tu rol no puede cambiar el límite de pauta.</p>}
+      {!canEdit && <p className="mt-2 text-[11px] text-neutral-400">{t("cap.readOnly")}</p>}
     </section>
   );
 }

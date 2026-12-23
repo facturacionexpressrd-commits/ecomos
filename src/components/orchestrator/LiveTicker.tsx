@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { ACTIVE_META } from "@/lib/meta/status";
 import { tickerItems, type TickerTone } from "@/lib/live-status";
+import { getT } from "@/lib/i18n/server";
 
 const DOT_TONE: Record<TickerTone, string> = {
   lime: "bg-lime-400",
@@ -59,7 +60,7 @@ export async function LiveTicker({ storeId: requestedStoreId }: { storeId?: stri
         }
       : null,
     missingPermissions: denied > 0,
-  });
+  }, await getT());
 
   return (
     <div className="flex items-center gap-5 overflow-x-auto rounded-xl bg-neutral-950 px-4 py-2 text-[11px] text-neutral-300">

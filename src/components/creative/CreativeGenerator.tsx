@@ -5,6 +5,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n/client";
 import { Sparkles, Loader2 } from "lucide-react";
 
 export function CreativeGenerator({
@@ -17,6 +18,7 @@ export function CreativeGenerator({
   canGenerate: boolean;
 }) {
   const router = useRouter();
+  const t = useT();
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [audience, setAudience] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,16 +39,16 @@ export function CreativeGenerator({
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         setError(
           res.status === 429
-            ? "Llegaste al límite de generaciones. Intenta más tarde."
+            ? t("gen.limit")
             : res.status === 500 && body.error === "AI service not configured"
-              ? "La IA no está configurada (falta ANTHROPIC_API_KEY)."
+              ? t("gen.noAi")
               : (body.error ?? `Error ${res.status}`)
         );
         return;
       }
       startTransition(() => router.refresh());
     } catch {
-      setError("Sin conexión. Intenta de nuevo.");
+      setError(t("gen.offline"));
     } finally {
       setBusy(false);
     }
@@ -55,7 +57,7 @@ export function CreativeGenerator({
   if (products.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-neutral-300 bg-white px-5 py-4 text-xs text-neutral-500">
-        Sincroniza productos de Shopify para generar creativos.
+        {t("gen.sync")}
       </p>
     );
   }
@@ -63,11 +65,11 @@ export function CreativeGenerator({
   return (
     <section className="rounded-2xl border border-neutral-200 bg-white p-5">
       <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-        Generar ideas · Creative Strategist + Hook Agent
+        {t("gen.title")}
       </p>
       <div className="flex flex-col gap-3 md:flex-row md:items-end">
         <label className="flex flex-1 flex-col gap-1 text-xs text-neutral-600">
-          Producto
+          {t("gen.product")}
           <select
             value={productId}
             onChange={(e) => setProductId(e.target.value)}
@@ -81,11 +83,11 @@ export function CreativeGenerator({
           </select>
         </label>
         <label className="flex flex-1 flex-col gap-1 text-xs text-neutral-600">
-          Público (opcional)
+          {t("gen.audience")}
           <input
             value={audience}
             onChange={(e) => setAudience(e.target.value)}
-            placeholder="p. ej. dueños de perros que botan mucho pelo"
+            placeholder={t("gen.audiencePh")}
             className="rounded-lg border border-neutral-200 px-3 py-2 text-sm text-neutral-900"
           />
         </label>
@@ -96,11 +98,11 @@ export function CreativeGenerator({
           className="flex items-center justify-center gap-1.5 rounded-full bg-neutral-900 px-4 py-2 text-xs font-semibold text-lime-300 hover:bg-neutral-800 disabled:opacity-40"
         >
           {busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-          {busy ? "Generando…" : "Generar 3 ideas"}
+          {busy ? t("gen.busy") : t("gen.button")}
         </button>
       </div>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
-      {!canGenerate && <p className="mt-2 text-[11px] text-neutral-400">Tu rol no puede generar con IA.</p>}
+      {!canGenerate && <p className="mt-2 text-[11px] text-neutral-400">{t("gen.noRole")}</p>}
     </section>
   );
 }

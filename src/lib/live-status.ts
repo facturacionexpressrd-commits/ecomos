@@ -1,6 +1,8 @@
 // Barra de estado de los módulos (LiveTicker) con el estado REAL de la tienda. Pura: la página
 // consulta y aquí se decide el texto y el color de cada punto. Nada de números inventados.
 
+import { makeT, type T } from "@/lib/i18n";
+
 export type TickerTone = "lime" | "amber" | "sky" | "pink" | "red";
 export type TickerItem = { tone: TickerTone; label: string };
 
@@ -16,38 +18,36 @@ export type TickerInput = {
   missingPermissions: boolean;
 };
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-export function tickerItems(i: TickerInput): TickerItem[] {
+export function tickerItems(i: TickerInput, t: T = makeT("es")): TickerItem[] {
   const items: TickerItem[] = [];
 
-  if (i.shopifyStatus === "connected") items.push({ tone: "lime", label: "Shopify · conectado" });
-  else if (i.shopifyStatus === "error") items.push({ tone: "red", label: "Shopify · error de sincronización" });
-  else items.push({ tone: "amber", label: "Shopify · sin conectar" });
+  if (i.shopifyStatus === "connected") items.push({ tone: "lime", label: t("ticker.connected") });
+  else if (i.shopifyStatus === "error") items.push({ tone: "red", label: t("ticker.syncError") });
+  else items.push({ tone: "amber", label: t("ticker.notConnected") });
 
-  if (i.missingPermissions) items.push({ tone: "amber", label: "Shopify · faltan permisos de clientes" });
+  if (i.missingPermissions) items.push({ tone: "amber", label: t("ticker.permissions") });
 
   items.push(
     i.metaConnected
-      ? { tone: i.activeCampaigns > 0 ? "sky" : "amber", label: `Meta · ${plural(i.activeCampaigns, "campaña activa", "campañas activas")}` }
-      : { tone: "amber", label: "Meta · sin conectar" }
+      ? { tone: i.activeCampaigns > 0 ? "sky" : "amber", label: i.activeCampaigns === 1 ? t("ticker.campaignOne") : t("ticker.campaigns", { count: i.activeCampaigns }) }
+      : { tone: "amber", label: t("ticker.metaOff") }
   );
 
   items.push(
     i.pendingApprovals > 0
-      ? { tone: "pink", label: plural(i.pendingApprovals, "decisión esperando", "decisiones esperando") }
-      : { tone: "lime", label: "Sin decisiones pendientes" }
+      ? { tone: "pink", label: i.pendingApprovals === 1 ? t("ticker.decisionOne") : t("ticker.decisions", { count: i.pendingApprovals }) }
+      : { tone: "lime", label: t("ticker.noDecisions") }
   );
 
   items.push(
     i.openExceptions > 0
-      ? { tone: "red", label: `Pedidos · ${plural(i.openExceptions, "incidencia", "incidencias")}` }
-      : { tone: "lime", label: "Pedidos · sin incidencias" }
+      ? { tone: "red", label: i.openExceptions === 1 ? t("ticker.issueOne") : t("ticker.issues", { count: i.openExceptions }) }
+      : { tone: "lime", label: t("ticker.noIssues") }
   );
 
-  if (!i.nightly) items.push({ tone: "amber", label: "Trabajo de las 7:00 · sin corridas aún" });
-  else if (i.nightly.hoursAgo > 36) items.push({ tone: "red", label: `Trabajo de las 7:00 · no corre hace ${i.nightly.hoursAgo} h` });
-  else items.push(i.nightly.ok ? { tone: "lime", label: "Trabajo de las 7:00 · sin fallas" } : { tone: "red", label: "Trabajo de las 7:00 · con fallas" });
+  if (!i.nightly) items.push({ tone: "amber", label: t("ticker.nightNone") });
+  else if (i.nightly.hoursAgo > 36) items.push({ tone: "red", label: t("ticker.nightStale", { hours: i.nightly.hoursAgo }) });
+  else items.push(i.nightly.ok ? { tone: "lime", label: t("ticker.nightOk") } : { tone: "red", label: t("ticker.nightFail") });
 
   return items;
 }

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getT, getLocale } from "@/lib/i18n/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
@@ -25,6 +26,8 @@ const toNum = (d: { toNumber: () => number } | null | undefined) => (d ? d.toNum
 export default async function FinancePage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
   const { store: requestedStoreId } = await searchParams;
 
+  const t = await getT();
+  const locale = (await getLocale()) === "en" ? "en-US" : "es-DO";
   const supabase = await createClient();
   const {
     data: { user },
@@ -39,7 +42,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   if (!hasCapability(grants, storeId, CAPABILITIES.storeRead)) {
     return (
       <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">
-        No tienes acceso a esta tienda.
+        {t("fin.noAccess")}
       </div>
     );
   }
@@ -88,7 +91,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   const currency = latestOrder?.currency ?? "USD";
   const fmt = (n: number) =>
-    new Intl.NumberFormat("es-DO", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+    new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
 
   const pnl = buildPeriodPnl(
     metrics.map((m) => ({
@@ -138,10 +141,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     .map((a) => ({ ...a, executes: a.actionType in EXECUTORS }));
 
   const costs = [
-    { label: "Costo de producto", value: pnl.cogs },
-    { label: "Pauta (todos los canales)", value: pnl.adSpend },
-    { label: "Comisiones de pago", value: pnl.fees },
-    { label: "Devoluciones", value: pnl.refunds },
+    { label: t("fin.cogs"), value: pnl.cogs },
+    { label: t("fin.ads"), value: pnl.adSpend },
+    { label: t("fin.fees"), value: pnl.fees },
+    { label: t("fin.refunds"), value: pnl.refunds },
   ];
   const channels = spendByChannel(spend.map((s) => ({ channel: s.channel, spend: toNum(s.spend) })));
   const maxCost = Math.max(1, ...costs.map((c) => c.value));
@@ -153,29 +156,28 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <LiveTicker storeId={storeId} />
 
       <PageHeader
-        eyebrow={`Finanzas · ${store.name}`}
-        title="Utilidad, no ingresos"
-        subtitle="Qué vendió, qué costó, cuánto quedó de verdad — y qué decidir ahora."
+        eyebrow={t("fin.eyebrow", { store: store.name })}
+        title={t("fin.title")}
+        subtitle={t("fin.subtitle")}
         action={
           <span className="rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white">
-            Últimos {WINDOW_DAYS} días · datos reales
+            {t("fin.window", { days: WINDOW_DAYS })}
           </span>
         }
       />
 
       {!hasData ? (
-        <EmptyState title="Todavía no hay cifras">
-          El trabajo nocturno calcula ingresos y costos cada mañana a partir de tus órdenes de Shopify. Cuando
-          haya ventas sincronizadas, este brief se llena solo.
+        <EmptyState title={t("fin.emptyTitle")}>
+          {t("fin.emptyBody")}
         </EmptyState>
       ) : (
         <>
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
-              { label: "Ingresos", value: fmt(pnl.revenue) },
-              { label: "Utilidad neta", value: fmt(pnl.netProfit), negative: pnl.netProfit < 0 },
-              { label: "Margen neto", value: pnl.marginPct === null ? "—" : `${pnl.marginPct}%` },
-              { label: "Unidades vendidas", value: unitsSold.toLocaleString("es-DO") },
+              { label: t("fin.revenue"), value: fmt(pnl.revenue) },
+              { label: t("fin.netProfit"), value: fmt(pnl.netProfit), negative: pnl.netProfit < 0 },
+              { label: t("fin.margin"), value: pnl.marginPct === null ? "—" : `${pnl.marginPct}%` },
+              { label: t("fin.unitsSold"), value: unitsSold.toLocaleString(locale) },
             ].map((k) => (
               <div key={k.label} className="rounded-2xl border border-neutral-200 bg-white p-4">
                 <p className={`font-mono text-2xl font-semibold ${k.negative ? "text-red-600" : "text-neutral-900"}`}>{k.value}</p>
@@ -187,20 +189,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <section className="rounded-2xl border border-neutral-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-                Próximos 14 días · proyección
+                {t("fin.projection")}
               </p>
-              <span className="text-[11px] text-neutral-400">si se mantiene el ritmo de los últimos 14 días</span>
+              <span className="text-[11px] text-neutral-400">{t("fin.pace")}</span>
             </div>
             {projection.activeDays < 3 ? (
               <p className="mt-2 text-xs text-neutral-500">
-                Todavía hay muy pocos días con ventas ({projection.activeDays}) para proyectar con sentido.
+                {t("fin.fewDays", { days: projection.activeDays })}
               </p>
             ) : (
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {[
-                  { label: "Ventas", value: projection.revenue, hint: `~${fmt(projection.avgDailyRevenue)} por día` },
-                  { label: "Pauta que vas a necesitar", value: projection.adSpend, hint: `~${fmt(projection.avgDailyAdSpend)} por día` },
-                  { label: "Utilidad neta", value: projection.net, hint: `~${fmt(projection.avgDailyNet)} por día`, net: true },
+                  { label: t("fin.sales"), value: projection.revenue, hint: t("fin.perDay", { amount: fmt(projection.avgDailyRevenue) }) },
+                  { label: t("fin.adsNeeded"), value: projection.adSpend, hint: t("fin.perDay", { amount: fmt(projection.avgDailyAdSpend) }) },
+                  { label: t("fin.netProfit"), value: projection.net, hint: t("fin.perDay", { amount: fmt(projection.avgDailyNet) }), net: true },
                 ].map((k) => (
                   <div key={k.label} className="rounded-xl bg-neutral-50 p-3">
                     <p className={`font-mono text-lg font-semibold ${k.net && k.value < 0 ? "text-red-600" : "text-neutral-900"}`}>
@@ -216,10 +218,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
           {variantsMissingCost > 0 && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
-              {variantsMissingCost} variantes no tienen costo cargado, así que el costo de producto y la utilidad están
-              sobrestimados.{" "}
+              {t("fin.missing", { count: variantsMissingCost })}{" "}
               <Link href={`/dashboard/products?store=${storeId}`} className="font-semibold underline">
-                Cargar costos
+                {t("fin.enterCosts")}
               </Link>
             </p>
           )}
@@ -230,14 +231,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         {hasData && (
           <section className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-5">
             <header>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">P&L · últimos {WINDOW_DAYS} días</p>
-              <p className="text-xs text-neutral-400">Cerrado por el trabajo de las 7:00 AM (hora de RD)</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">{t("fin.pnl", { days: WINDOW_DAYS })}</p>
+              <p className="text-xs text-neutral-400">{t("fin.closed")}</p>
             </header>
 
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">1 · Qué vendió</p>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("fin.sold")}</p>
               {margins.length === 0 ? (
-                <p className="py-2 text-xs text-neutral-400">Sin líneas de pedido en la ventana.</p>
+                <p className="py-2 text-xs text-neutral-400">{t("fin.noLines")}</p>
               ) : (
                 <ul className="divide-y divide-neutral-100">
                   {margins.slice(0, 5).map((s) => (
@@ -252,13 +253,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 </ul>
               )}
               <div className="mt-2 flex justify-between border-t border-neutral-100 pt-2 text-sm font-semibold">
-                <span>Ingresos totales</span>
+                <span>{t("fin.totalRevenue")}</span>
                 <span className="font-mono">{fmt(pnl.revenue)}</span>
               </div>
             </div>
 
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">2 · Qué costó</p>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("fin.spent")}</p>
               <ul className="flex flex-col gap-2">
                 {costs.map((c) => (
                   <li key={c.label} className="grid grid-cols-[1fr_90px_80px] items-center gap-2 text-xs">
@@ -273,22 +274,22 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             </div>
 
             <div className="flex items-center justify-between rounded-xl bg-neutral-950 px-4 py-3">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-400">Utilidad neta</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-400">{t("fin.netProfit")}</span>
               <span className="flex items-baseline gap-2">
                 <span className={`font-mono text-2xl font-semibold ${pnl.netProfit < 0 ? "text-red-400" : "text-lime-300"}`}>{fmt(pnl.netProfit)}</span>
-                {pnl.marginPct !== null && <span className="text-[11px] text-neutral-400">{pnl.marginPct}% margen</span>}
+                {pnl.marginPct !== null && <span className="text-[11px] text-neutral-400">{pnl.marginPct}% {t("fin.marginPct")}</span>}
               </span>
             </div>
             <p className="text-[11px] text-neutral-400">
-              {channels.length > 0 ? `Pauta por canal: ${channels.map((c) => `${CHANNEL_LABEL[c.channel] ?? c.channel} ${fmt(c.spend)}`).join(" · ")}. ` : ""}
-              La pauta se toma en la moneda de cada cuenta. Carga TikTok y Google en{" "}
-              <Link href={`/dashboard/canales?store=${storeId}`} className="underline">Canales de pauta</Link>.
+              {channels.length > 0 ? `${t("fin.byChannel")} ${channels.map((c) => `${CHANNEL_LABEL[c.channel] ?? c.channel} ${fmt(c.spend)}`).join(" · ")}. ` : ""}
+              {t("fin.currencyNote")}{" "}
+              <Link href={`/dashboard/canales?store=${storeId}`} className="underline">{t("fin.channels")}</Link>.
             </p>
           </section>
         )}
 
         <div className="flex flex-col gap-6">
-          <ApprovalQueue title="3 · Qué decidir ahora" storeId={storeId} items={nextActions} canDecide={canDecide} />
+          <ApprovalQueue title={t("fin.decide")} storeId={storeId} items={nextActions} canDecide={canDecide} />
 
           <SpendCapForm
             storeId={storeId}
@@ -299,18 +300,18 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           {margins.length > 0 && (
             <section className="rounded-2xl border border-neutral-200 bg-white">
               <header className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Margen por producto</p>
-                <span className="text-[11px] text-neutral-400">ingreso − costo de producto · antes de pauta</span>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("fin.byProduct")}</p>
+                <span className="text-[11px] text-neutral-400">{t("fin.beforeAds")}</span>
               </header>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[520px] text-sm">
                   <thead>
                     <tr className="text-left text-[10px] uppercase tracking-[0.12em] text-neutral-400">
-                      <th className="px-5 py-2 font-medium">Producto</th>
-                      <th className="px-3 py-2 text-right font-medium">Unidades</th>
-                      <th className="px-3 py-2 text-right font-medium">Ingresos</th>
-                      <th className="px-3 py-2 text-right font-medium">Costo</th>
-                      <th className="px-5 py-2 text-right font-medium">Margen bruto</th>
+                      <th className="px-5 py-2 font-medium">{t("fin.col.product")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("fin.col.units")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("fin.revenue")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("fin.col.cost")}</th>
+                      <th className="px-5 py-2 text-right font-medium">{t("fin.col.gross")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100">
@@ -320,7 +321,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                         <td className="px-3 py-2 text-right font-mono text-neutral-600">{m.units}</td>
                         <td className="px-3 py-2 text-right font-mono text-neutral-600">{fmt(m.revenue)}</td>
                         <td className="px-3 py-2 text-right font-mono text-neutral-600">
-                          {m.missingCost ? <span className="text-amber-700">sin costo</span> : fmt(m.productCost)}
+                          {m.missingCost ? <span className="text-amber-700">{t("fin.noCost")}</span> : fmt(m.productCost)}
                         </td>
                         <td className={`px-5 py-2 text-right font-mono font-semibold ${m.grossProfit < 0 ? "text-red-600" : "text-neutral-900"}`}>
                           {m.missingCost ? "—" : fmt(m.grossProfit)}
@@ -335,7 +336,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
           {pnl.daily.length > 0 && (
             <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">Utilidad neta por día</p>
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("fin.daily")}</p>
               <div className="flex h-32 items-center gap-2">
                 {pnl.daily.map((d) => {
                   const h = Math.round((Math.abs(d.net) / maxDaily) * 56);

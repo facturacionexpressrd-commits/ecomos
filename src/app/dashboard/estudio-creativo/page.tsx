@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
@@ -31,6 +32,7 @@ const ideaIdOf = (data: unknown): string | null =>
 export default async function CreativeStudioPage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
   const { store: requestedStoreId } = await searchParams;
 
+  const t = await getT();
   const supabase = await createClient();
   const {
     data: { user },
@@ -45,7 +47,7 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
   if (!hasCapability(grants, storeId, CAPABILITIES.storeRead)) {
     return (
       <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">
-        No tienes acceso a esta tienda.
+        {t("studio.noAccess")}
       </div>
     );
   }
@@ -114,22 +116,22 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
       <LiveTicker storeId={storeId} />
 
       <PageHeader
-        eyebrow="Estudio Creativo · 4 agentes"
-        title="Hooks, ángulos y conceptos de video"
-        subtitle="Claude escribe ideas por producto; tú decides cuáles pasan. Aprobar aquí no publica nada en Meta."
+        eyebrow={t("studio.eyebrow")}
+        title={t("studio.title")}
+        subtitle={t("studio.subtitle")}
         action={
           <span className="rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white">
-            Últimos {WINDOW_DAYS} días · datos reales
+            {t("studio.window", { days: WINDOW_DAYS })}
           </span>
         }
       />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Ideas generadas", value: ideas.length },
-          { label: "Productos con ideas", value: productsWithIdeas },
-          { label: "Esperando tu luz verde", value: queue.length },
-          { label: "Creativos aprobados", value: approvedCount },
+          { label: t("studio.kpi.ideas"), value: ideas.length },
+          { label: t("studio.kpi.products"), value: productsWithIdeas },
+          { label: t("studio.kpi.waiting"), value: queue.length },
+          { label: t("studio.kpi.approved"), value: approvedCount },
         ].map((k) => (
           <div key={k.label} className="rounded-2xl border border-neutral-200 bg-white p-4">
             <p className="font-mono text-2xl font-semibold text-neutral-900">{k.value}</p>
@@ -141,15 +143,14 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
       <CreativeGenerator storeId={storeId} products={products} canGenerate={canGenerate} />
 
       <p className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] text-neutral-500">
-        Las ideas salen del título y la descripción del producto. Todavía no hay reseñas de clientes guardadas en EcomOS,
-        así que la “voz del cliente” no entra en estos hooks.
+        {t("studio.note")}
       </p>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <section className="flex flex-col gap-3">
           {ideas.length === 0 ? (
-            <EmptyState title="Aún no hay ideas">
-              Elige un producto arriba y genera las primeras 3. También puedes generarlas desde la ficha de cada producto.
+            <EmptyState title={t("studio.emptyTitle")}>
+              {t("studio.emptyBody")}
             </EmptyState>
           ) : (
             ideas.map((idea) => {
@@ -163,23 +164,23 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
                       <p className="mt-0.5 text-sm text-neutral-600">{idea.headlineText}</p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_TONE[status]}`}>{status}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_TONE[status]}`}>{t(`studio.status.${status}`)}</span>
                       {status === "nueva" && <SubmitIdeaButton storeId={storeId} ideaId={idea.id} disabled={!canGenerate} />}
                     </div>
                   </header>
                   <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div className="rounded-lg bg-neutral-50 p-3">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">Concepto de video · UGC Agent</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">{t("studio.video")}</p>
                       <p className="mt-1 text-xs text-neutral-700">{idea.videoConceptText}</p>
                     </div>
                     <div className="rounded-lg bg-neutral-50 p-3">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">Concepto de imagen · Ad Creative Agent</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">{t("studio.image")}</p>
                       <p className="mt-1 text-xs text-neutral-700">{idea.imageConceptText}</p>
                     </div>
                   </div>
                   <footer className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px]">
                     {idea.targetAudience && (
-                      <span className="rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-700">Público: {idea.targetAudience}</span>
+                      <span className="rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-700">{t("studio.audience")} {idea.targetAudience}</span>
                     )}
                     {idea.headlineCta && (
                       <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">CTA: {idea.headlineCta}</span>
@@ -196,18 +197,17 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
 
         <div className="flex flex-col gap-3">
           <ApprovalQueue
-            title="Cola de aprobación · creativos"
+            title={t("studio.queue")}
             storeId={storeId}
             items={queue}
             canDecide={canDecide}
-            emptyText="Nada esperando. Envía una idea con “Enviar a aprobación”."
+            emptyText={t("studio.queueEmpty")}
           />
           <p className="px-1 text-[11px] text-neutral-400">
-            Lo aprobado queda registrado para lanzarlo en{" "}
+            {t("studio.footer")}{" "}
             <Link href={`/dashboard/meta/campaigns?store=${storeId}`} className="underline">
-              Campañas
+              {t("studio.campaigns")}
             </Link>
-            . Aquí no se publica nada.
           </p>
         </div>
       </div>
