@@ -25,6 +25,8 @@ import {
   Clapperboard,
   Wallet,
   ShieldCheck,
+  Search,
+  Tag,
   type LucideIcon,
 } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
@@ -44,12 +46,14 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard/arquitectura", labelKey: "nav.architecture", icon: Network, tone: "lime" },
   { href: "/dashboard/actividad", labelKey: "nav.activity", icon: ScrollText, tone: "lime" },
   { href: "/dashboard/products", labelKey: "nav.products", icon: Boxes, tone: "sky" },
+  { href: "/dashboard/ofertas", labelKey: "nav.offers", icon: Tag, tone: "sky" },
   { href: "/dashboard/research", labelKey: "nav.research", icon: Telescope, tone: "sky" },
   { href: "/dashboard/competitors", labelKey: "nav.competitors", icon: Radar, tone: "sky" },
   { href: "/dashboard/estudio-creativo", labelKey: "nav.creativeStudio", icon: Clapperboard, tone: "amber" },
   { href: "/dashboard/meta/campaigns", labelKey: "nav.campaigns", icon: Megaphone, tone: "amber" },
   { href: "/dashboard/canales", labelKey: "nav.adChannels", icon: ChartColumnIncreasing, tone: "amber" },
   { href: "/dashboard/conversion", labelKey: "nav.conversion", icon: Gauge, tone: "amber" },
+  { href: "/dashboard/seo", labelKey: "nav.seo", icon: Search, tone: "amber" },
   { href: "/dashboard/voz-del-cliente", labelKey: "nav.voiceOfCustomer", icon: MessagesSquare, tone: "amber" },
   { href: "/dashboard/approvals", labelKey: "nav.approvals", icon: ClipboardCheck, tone: "amber" },
   { href: "/dashboard/operations", labelKey: "nav.operations", icon: Clock, tone: "violet" },

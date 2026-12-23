@@ -83,7 +83,7 @@ const PRODUCT_OFFER: Module = {
     { name: "P&L Agent", integrations: ["Shopify", "Postgres"], status: "live" },
     { name: "Pricing Agent", integrations: ["Claude", "Shopify"], status: "setup" },
     { name: "Positioning Agent", integrations: ["Claude"], status: "setup" },
-    { name: "Offer Builder Agent", integrations: ["Claude", "Shopify"], status: "soon" },
+    { name: "Offer Builder Agent", integrations: ["Shopify", "Postgres"], status: "live" },
   ],
 };
 
@@ -125,7 +125,7 @@ const MARKETING: Module = {
     { name: "Google Ads Agent", integrations: ["Google Ads"], status: "soon" },
     { name: "Social Agent", integrations: ["Buffer", "Instagram"], status: "setup" },
     { name: "Email Agent", integrations: ["Resend"], status: "setup" },
-    { name: "SEO Agent", integrations: ["Claude"], status: "soon" },
+    { name: "SEO Agent", integrations: ["Shopify", "Postgres"], status: "live" },
   ],
 };
 
@@ -136,8 +136,8 @@ const COMMERCE: Module = {
   tone: "bg-amber-100 text-amber-700",
   agents: [
     { name: "Store Agent", integrations: ["Shopify"], status: "live" },
-    { name: "CRO Agent", integrations: ["Claude", "PostHog"], status: "soon" },
-    { name: "UX Agent", integrations: ["Claude"], status: "soon" },
+    { name: "CRO Agent", integrations: ["Shopify", "Postgres"], status: "live" },
+    { name: "UX Agent", integrations: ["Shopify", "Postgres"], status: "live" },
     { name: "A/B Testing Agent", integrations: ["Shopify", "PostHog"], status: "soon" },
   ],
 };
