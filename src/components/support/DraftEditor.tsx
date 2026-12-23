@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/lib/i18n/client";
 
 // Borrador del agente: se puede editar, enviar (dos clics) o descartar. Nada sale sin este clic.
 export function DraftEditor({ messageId, initialBody, isTest, canDecide }: { messageId: string; initialBody: string; isTest: boolean; canDecide: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [body, setBody] = useState(initialBody);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -17,10 +19,10 @@ export function DraftEditor({ messageId, initialBody, isTest, canDecide }: { mes
     try {
       const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "No se pudo completar");
+      if (!res.ok) throw new Error(data.error ?? t("support.fail"));
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo completar");
+      setError(e instanceof Error ? e.message : t("support.fail"));
     } finally {
       setBusy(false);
       setConfirming(false);
@@ -29,7 +31,7 @@ export function DraftEditor({ messageId, initialBody, isTest, canDecide }: { mes
 
   return (
     <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3">
-      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-violet-700">Borrador del agente · sin enviar</p>
+      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-violet-700">{t("support.draftLabel")}</p>
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
@@ -47,10 +49,10 @@ export function DraftEditor({ messageId, initialBody, isTest, canDecide }: { mes
                 onClick={() => call("/api/support/messages/send", { messageId, body })}
                 className="rounded-md bg-violet-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               >
-                {busy ? "Enviando…" : isTest ? "Confirmar (prueba: no se envía)" : "Confirmar envío al cliente"}
+                {busy ? t("support.sending") : isTest ? t("support.confirmTest") : t("support.confirmSend")}
               </button>
               <button disabled={busy} onClick={() => setConfirming(false)} className="text-sm text-neutral-600">
-                Cancelar
+                {t("support.cancel")}
               </button>
             </>
           ) : (
@@ -60,16 +62,16 @@ export function DraftEditor({ messageId, initialBody, isTest, canDecide }: { mes
                 onClick={() => setConfirming(true)}
                 className="rounded-md bg-violet-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               >
-                Enviar
+                {t("support.send")}
               </button>
               <button disabled={busy} onClick={() => call("/api/support/messages/discard", { messageId })} className="rounded-md border border-neutral-200 px-3 py-1.5 text-sm text-neutral-700">
-                Descartar
+                {t("support.discard")}
               </button>
             </>
           )}
         </div>
       ) : (
-        <p className="mt-2 text-xs text-neutral-500">Necesitas permiso de aprobar para enviar respuestas.</p>
+        <p className="mt-2 text-xs text-neutral-500">{t("support.needSend")}</p>
       )}
     </div>
   );
@@ -77,6 +79,7 @@ export function DraftEditor({ messageId, initialBody, isTest, canDecide }: { mes
 
 export function CloseTicketButton({ ticketId }: { ticketId: string }) {
   const router = useRouter();
+  const t = useT();
   const [busy, setBusy] = useState(false);
   return (
     <button
@@ -89,7 +92,7 @@ export function CloseTicketButton({ ticketId }: { ticketId: string }) {
       }}
       className="rounded-md border border-neutral-200 px-3 py-1.5 text-sm text-neutral-700 disabled:opacity-50"
     >
-      Cerrar conversación
+      {t("support.close")}
     </button>
   );
 }
@@ -97,9 +100,10 @@ export function CloseTicketButton({ ticketId }: { ticketId: string }) {
 // Formulario para simular un correo de cliente y ver qué borrador escribe el agente.
 export function TestMessageForm({ storeId }: { storeId: string }) {
   const router = useRouter();
-  const [fromEmail, setFromEmail] = useState("cliente@ejemplo.com");
-  const [subject, setSubject] = useState("¿Dónde está mi pedido?");
-  const [body, setBody] = useState("Hola, hice un pedido hace una semana y todavía no me llega. ¿Me pueden decir dónde está?");
+  const t = useT();
+  const [fromEmail, setFromEmail] = useState(() => t("support.sampleEmail"));
+  const [subject, setSubject] = useState(() => t("support.sampleSubject"));
+  const [body, setBody] = useState(() => t("support.sampleBody"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -117,17 +121,17 @@ export function TestMessageForm({ storeId }: { storeId: string }) {
         });
         const data = (await res.json().catch(() => ({}))) as { error?: string; ticketId?: string };
         setBusy(false);
-        if (!res.ok) return setError(data.error ?? "No se pudo crear la prueba");
+        if (!res.ok) return setError(data.error ?? t("support.testFail"));
         router.push(`/dashboard/soporte?store=${storeId}&ticket=${data.ticketId}`);
         router.refresh();
       }}
     >
-      <input value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} placeholder="Correo del cliente" className="w-full rounded-md border border-neutral-200 bg-white p-2 text-sm" />
-      <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Asunto" className="w-full rounded-md border border-neutral-200 bg-white p-2 text-sm" />
+      <input value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} placeholder={t("support.fromPh")} className="w-full rounded-md border border-neutral-200 bg-white p-2 text-sm" />
+      <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={t("support.subjectPh")} className="w-full rounded-md border border-neutral-200 bg-white p-2 text-sm" />
       <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="w-full rounded-md border border-neutral-200 bg-white p-2 text-sm" />
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button disabled={busy} className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
-        {busy ? "El agente está redactando…" : "Simular correo"}
+        {busy ? t("support.drafting") : t("support.simulate")}
       </button>
     </form>
   );
@@ -137,6 +141,7 @@ export function TestMessageForm({ storeId }: { storeId: string }) {
 // con Meta y lo guarda cifrado; nunca vuelve al navegador.
 export function WhatsAppConnect({ storeId, connected }: { storeId: string; connected: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [phoneNumberId, setPhoneNumberId] = useState("");
   const [accessToken, setAccessToken] = useState("");
   const [busy, setBusy] = useState(false);
@@ -148,8 +153,8 @@ export function WhatsAppConnect({ storeId, connected }: { storeId: string; conne
     const res = await fetch("/api/support/whatsapp", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = (await res.json().catch(() => ({}))) as { error?: string; displayPhone?: string };
     setBusy(false);
-    if (!res.ok) return setMsg({ ok: false, text: data.error ?? "No se pudo completar" });
-    setMsg({ ok: true, text: method === "POST" ? `Conectado ${data.displayPhone ?? ""}` : "Desconectado" });
+    if (!res.ok) return setMsg({ ok: false, text: data.error ?? t("support.fail") });
+    setMsg({ ok: true, text: method === "POST" ? `${t("support.connectedMsg")} ${data.displayPhone ?? ""}` : t("support.disconnectedMsg") });
     setAccessToken("");
     router.refresh();
   }
@@ -158,14 +163,14 @@ export function WhatsAppConnect({ storeId, connected }: { storeId: string; conne
     <div className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-3">
         <input value={phoneNumberId} onChange={(e) => setPhoneNumberId(e.target.value)} placeholder="Phone number ID" inputMode="numeric" className="rounded-md border border-neutral-200 bg-white p-2 text-sm" />
-        <input value={accessToken} onChange={(e) => setAccessToken(e.target.value)} type="password" autoComplete="off" placeholder="Token de acceso permanente" className="rounded-md border border-neutral-200 bg-white p-2 text-sm" />
+        <input value={accessToken} onChange={(e) => setAccessToken(e.target.value)} type="password" autoComplete="off" placeholder={t("support.tokenPh")} className="rounded-md border border-neutral-200 bg-white p-2 text-sm" />
         <button disabled={busy || !phoneNumberId || !accessToken} onClick={() => call("POST", { storeId, phoneNumberId, accessToken })} className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
-          {busy ? "Verificando…" : connected ? "Reemplazar número" : "Conectar WhatsApp"}
+          {busy ? t("support.verifying") : connected ? t("support.replace") : t("support.connect")}
         </button>
       </div>
       {connected && (
         <button disabled={busy} onClick={() => call("DELETE", { storeId })} className="text-xs text-neutral-500 hover:text-red-600">
-          Desconectar WhatsApp
+          {t("support.disconnect")}
         </button>
       )}
       {msg && <p className={`text-sm ${msg.ok ? "text-lime-800" : "text-red-600"}`}>{msg.text}</p>}
