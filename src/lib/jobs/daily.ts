@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { getStoreAccessToken } from "@/lib/shopify/token";
+import { getStoreAccessToken, migrateLegacyToken } from "@/lib/shopify/token";
 import { enqueueSyncStore } from "@/lib/jobs/boss";
 import { drainAndContinue } from "@/lib/jobs/drain";
 import { registerWebhooks } from "@/lib/shopify/webhooks";
@@ -34,9 +34,11 @@ export async function runDaily() {
 
   const shopify = [];
   for (const store of stores) {
+    // Antes de usar el token. Si falla, se reporta y la tienda sigue con el permanente.
+    const tokenMigration = await attempt(() => migrateLegacyToken(store.id));
     const webhooks = await attempt(async () => registerWebhooks(store.shopDomain, await getStoreAccessToken(store.id)));
     const sync = await attempt(() => enqueueSyncStore({ storeId: store.id }));
-    shopify.push({ shop: store.shopDomain, webhooks, sync: sync.ok });
+    shopify.push({ shop: store.shopDomain, tokenMigration, webhooks, sync: sync.ok });
   }
 
   const drain = await attempt(drainAndContinue);

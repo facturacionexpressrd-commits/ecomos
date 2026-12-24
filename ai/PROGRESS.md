@@ -1,5 +1,8 @@
 # Progress
 
+2026-12-24 — Legacy Shopify tokens migrate themselves: the nightly job exchanges a non-expiring offline token for an
+expiring pair (token exchange, no user session; `migrateLegacyToken` in `src/lib/shopify/token.ts`). No schema change.
+
 2026-12-24 — Ported PR #29 onto master (with i18n): morning brief now covers support drafts, conversion, ad spend by
 channel and voice of customer; Cerebro counts support, reviews, competitors and other channels; a skipped nightly run
 shows after 26 h; WhatsApp token fields no longer trigger password managers. No schema change.
