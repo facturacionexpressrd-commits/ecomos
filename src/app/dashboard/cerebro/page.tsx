@@ -122,6 +122,13 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
     }),
   ]);
 
+  const [otherSpendDays, supportTickets30d, reviews, competitors] = await Promise.all([
+    prisma.adSpendDaily.findMany({ where: { storeId, date: { gte: since7 } }, distinct: ["date"], select: { date: true } }),
+    prisma.supportTicket.count({ where: { storeId, channel: { not: "test" }, createdAt: { gte: since30 } } }),
+    prisma.customerReview.count({ where: { storeId } }),
+    prisma.competitor.count({ where: { storeId } }),
+  ]);
+
   const aiConfigured = !!process.env.ANTHROPIC_API_KEY;
   const runMeta = (lastNightly?.metadata ?? {}) as { storeOk?: unknown; jobFailed?: unknown };
   const nightly = nightlyState(
@@ -142,6 +149,10 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
     watchlist,
     ideas30d,
     auditEvents7d,
+    otherSpendDays7d: otherSpendDays.length,
+    supportTickets30d,
+    reviews,
+    competitors,
   }, t);
   const liveCount = modules.filter((m) => m.state === "live").length;
   const stateOf = new Map(modules.map((m) => [m.label, m]));

@@ -11,6 +11,10 @@ const base: Brief = {
   pending: { count: 0, items: [] },
   problems: [],
   openExceptions: 0,
+  support: { drafts: 0, needsHuman: 0 },
+  conversion: { serious: 0, worst: null },
+  spendByChannel: [],
+  voice: null,
 };
 
 describe("isQuiet", () => {
@@ -47,5 +51,13 @@ describe("briefSummary", () => {
     expect(s.title).toBe("Brief de 30 Deep: revisar problemas");
     expect(s.lines).toContain("Utilidad 7 días: aún sin días cerrados.");
     expect(s.lines).toContain("1 problema en las últimas 24 h.");
+  });
+});
+
+describe("brief con soporte", () => {
+  it("un borrador pendiente basta para mandar el brief", () => {
+    const b = { ...base, support: { drafts: 2, needsHuman: 1 } };
+    expect(isQuiet(b)).toBe(false);
+    expect(briefSummary(b, fmt).lines).toContain("2 respuestas a clientes esperan tu revisión.");
   });
 });

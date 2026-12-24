@@ -1,5 +1,9 @@
 # Progress
 
+2026-12-24 — Ported PR #29 onto master (with i18n): morning brief now covers support drafts, conversion, ad spend by
+channel and voice of customer; Cerebro counts support, reviews, competitors and other channels; a skipped nightly run
+shows after 26 h; WhatsApp token fields no longer trigger password managers. No schema change.
+
 2026-12-24 — Operator write actions, approval-gated: `src/lib/agents/write-tools.ts` (campaign pause/activate/budget,
 variant cost, price as a recorded decision, CJ supplier link). New executors `campaign_pause`, `cost_update`,
 `supplier_add` in `src/lib/approval/decide.ts`. No schema change. Inventory adjustments and supplier orders are not built.

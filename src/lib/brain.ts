@@ -19,6 +19,11 @@ export type BrainInput = {
   watchlist: number;
   ideas30d: number;
   auditEvents7d: number;
+  /** Días con pauta de otros canales (TikTok, Google…) esta semana. */
+  otherSpendDays7d: number;
+  supportTickets30d: number;
+  reviews: number;
+  competitors: number;
 };
 
 export type BrainModule = {
@@ -67,9 +72,11 @@ export function brainModules(i: BrainInput, t: T = makeT("es")): BrainModule[] {
     {
       label: "Marketing",
       agents: 6,
-      state: i.metaConnected ? "live" : "setup",
-      reason: i.metaConnected ? t("brain.metaOn") : t("brain.metaOff"),
-      href: "/dashboard/meta/campaigns",
+      state: i.metaConnected || i.otherSpendDays7d > 0 ? "live" : "setup",
+      reason: i.metaConnected
+        ? t(i.otherSpendDays7d > 0 ? "brain.metaAndOther" : "brain.metaOn")
+        : t(i.otherSpendDays7d > 0 ? "brain.otherOnly" : "brain.metaOff"),
+      href: i.metaConnected ? "/dashboard/meta/campaigns" : "/dashboard/canales",
     },
     {
       label: "Comercio / CRO",
@@ -81,9 +88,16 @@ export function brainModules(i: BrainInput, t: T = makeT("es")): BrainModule[] {
     {
       label: "Clientes",
       agents: 3,
-      state: i.customers > 0 ? "live" : "setup",
-      reason: i.customers > 0 ? t(i.customers === 1 ? "brain.customersOne" : "brain.customersMany", { count: i.customers }) : t("brain.noCustomers"),
-      href: "/dashboard/customers",
+      state: i.customers > 0 || i.supportTickets30d > 0 || i.reviews > 0 ? "live" : "setup",
+      reason:
+        i.supportTickets30d > 0
+          ? t(i.supportTickets30d === 1 ? "brain.ticketsOne" : "brain.ticketsMany", { count: i.supportTickets30d })
+          : i.reviews > 0
+            ? t(i.reviews === 1 ? "brain.reviewsOne" : "brain.reviewsMany", { count: i.reviews })
+            : i.customers > 0
+              ? t(i.customers === 1 ? "brain.customersOne" : "brain.customersMany", { count: i.customers })
+              : t("brain.noCustomers"),
+      href: i.supportTickets30d > 0 || i.customers === 0 ? "/dashboard/soporte" : "/dashboard/customers",
     },
     {
       label: "Operaciones",
@@ -102,8 +116,13 @@ export function brainModules(i: BrainInput, t: T = makeT("es")): BrainModule[] {
     {
       label: "Inteligencia",
       agents: 6,
-      state: i.metaSpendDays7d > 0 ? "live" : "setup",
-      reason: i.metaSpendDays7d > 0 ? t("brain.attrOn") : t("brain.attrOff"),
+      state: i.metaSpendDays7d > 0 || i.competitors > 0 ? "live" : "setup",
+      reason:
+        i.metaSpendDays7d > 0
+          ? t("brain.attrOn")
+          : i.competitors > 0
+            ? t(i.competitors === 1 ? "brain.competitorsOne" : "brain.competitorsMany", { count: i.competitors })
+            : t("brain.attrOff"),
       href: "/dashboard/competitors",
     },
     {
@@ -125,10 +144,10 @@ export function brainModules(i: BrainInput, t: T = makeT("es")): BrainModule[] {
 
 export type NightlyState = { state: "ok" | "failed" | "stale" | "never"; hoursAgo: number | null };
 
-/** El trabajo nocturno corre una vez al día: más de 36 h sin fila significa que no está corriendo. */
+/** El trabajo nocturno corre una vez al día: más de 26 h sin fila significa que se saltó una corrida. */
 export function nightlyState(last: { at: Date; ok: boolean } | null, now: Date): NightlyState {
   if (!last) return { state: "never", hoursAgo: null };
   const hoursAgo = Math.floor((now.getTime() - last.at.getTime()) / 3_600_000);
-  if (hoursAgo > 36) return { state: "stale", hoursAgo };
+  if (hoursAgo > 26) return { state: "stale", hoursAgo };
   return { state: last.ok ? "ok" : "failed", hoursAgo };
 }

@@ -46,7 +46,7 @@ export function tickerItems(i: TickerInput, t: T = makeT("es")): TickerItem[] {
   );
 
   if (!i.nightly) items.push({ tone: "amber", label: t("ticker.nightNone") });
-  else if (i.nightly.hoursAgo > 36) items.push({ tone: "red", label: t("ticker.nightStale", { hours: i.nightly.hoursAgo }) });
+  else if (i.nightly.hoursAgo > 26) items.push({ tone: "red", label: t("ticker.nightStale", { hours: i.nightly.hoursAgo }) });
   else items.push(i.nightly.ok ? { tone: "lime", label: t("ticker.nightOk") } : { tone: "red", label: t("ticker.nightFail") });
 
   return items;

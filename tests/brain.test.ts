@@ -14,6 +14,10 @@ const empty: BrainInput = {
   watchlist: 0,
   ideas30d: 0,
   auditEvents7d: 0,
+  otherSpendDays7d: 0,
+  supportTickets30d: 0,
+  reviews: 0,
+  competitors: 0,
 };
 
 const byLabel = (input: BrainInput) => new Map(brainModules(input).map((m) => [m.label, m]));
@@ -48,5 +52,14 @@ describe("nightlyState", () => {
     expect(nightlyState({ at: new Date("2026-12-17T06:00:00Z"), ok: true }, now)).toEqual({ state: "ok", hoursAgo: 6 });
     expect(nightlyState({ at: new Date("2026-12-17T06:00:00Z"), ok: false }, now).state).toBe("failed");
     expect(nightlyState({ at: new Date("2026-12-15T06:00:00Z"), ok: true }, now).state).toBe("stale");
+  });
+});
+
+describe("módulos con datos nuevos", () => {
+  it("soporte, competidores y otros canales cuentan", () => {
+    const m = byLabel({ ...empty, supportTickets30d: 3, competitors: 2, otherSpendDays7d: 4 });
+    expect(m.get("Clientes")).toMatchObject({ state: "live", href: "/dashboard/soporte" });
+    expect(m.get("Inteligencia")).toMatchObject({ state: "live", reason: "2 competidores vigilados" });
+    expect(m.get("Marketing")).toMatchObject({ state: "live", href: "/dashboard/canales" });
   });
 });

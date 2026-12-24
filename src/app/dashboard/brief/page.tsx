@@ -8,6 +8,7 @@ import { ApprovalQueue } from "@/components/orchestrator/ApprovalQueue";
 import { EXECUTORS } from "@/lib/approval/decide";
 import { buildBrief } from "@/lib/brief/build";
 import { briefSummary } from "@/lib/brief/summary";
+import { CHANNEL_LABEL } from "@/lib/finance/ad-spend";
 
 // Brief de la mañana: la página de una sola hoja que cierra cada día — qué vendió ayer, cuánto
 // quedó en 7 días, qué se rompió y qué espera tu firma. El trabajo nocturno manda el mismo resumen
@@ -131,6 +132,31 @@ export default async function BriefPage({ searchParams }: { searchParams: Promis
             )}
           </ul>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("briefp.customers")}</p>
+        <ul className="mt-2 flex flex-col gap-1.5 text-xs text-neutral-700">
+          <li>
+            <Link href={`/dashboard/soporte${q}`} className="underline">{t("nav.support")}</Link>:{" "}
+            {t("briefp.drafts", { count: brief.support.drafts, human: brief.support.needsHuman })}
+          </li>
+          <li>
+            <Link href={`/dashboard/conversion${q}`} className="underline">{t("nav.conversion")}</Link>:{" "}
+            {t("briefp.serious", { count: brief.conversion.serious })}
+            {brief.conversion.worst && ` · ${brief.conversion.worst.title} (${brief.conversion.worst.score}/100)`}
+          </li>
+          <li>
+            <Link href={`/dashboard/canales${q}`} className="underline">{t("briefp.spend")}</Link>:{" "}
+            {brief.spendByChannel.length === 0
+              ? t("briefp.noSpend")
+              : brief.spendByChannel.map((c) => `${CHANNEL_LABEL[c.channel] ?? c.channel} ${fmt(c.spend)}`).join(" · ")}
+          </li>
+          <li>
+            <Link href={`/dashboard/voz-del-cliente${q}`} className="underline">{t("nav.voiceOfCustomer")}</Link>:{" "}
+            {brief.voice?.summary || t("briefp.noVoice")}
+          </li>
+        </ul>
       </section>
 
       <ApprovalQueue
