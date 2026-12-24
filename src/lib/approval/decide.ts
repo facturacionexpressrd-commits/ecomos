@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { setCampaignBudget, setCampaignStatus } from "@/lib/meta/actions";
+import { linkVariant } from "@/lib/suppliers/cj-service";
 
 export type ExecutorContext = { storeId: string; userId: string };
 export type Executor = (ctx: ExecutorContext, data: Record<string, unknown>) => Promise<void>;
@@ -22,6 +23,25 @@ export const EXECUTORS: Record<string, Executor> = {
     setCampaignStatus({ storeId, campaignId: field(data, "campaignId", "string"), status: "ACTIVE" }).then(
       () => undefined
     ),
+  campaign_pause: ({ storeId }, data) =>
+    setCampaignStatus({ storeId, campaignId: field(data, "campaignId", "string"), status: "PAUSED" }).then(
+      () => undefined
+    ),
+  cost_update: async ({ storeId }, data) => {
+    // updateMany con storeId: una variante de otra tienda nunca se toca.
+    const { count } = await prisma.productVariant.updateMany({
+      where: { id: field<string>(data, "variantId", "string"), storeId },
+      data: { cost: field<number>(data, "cost", "number") },
+    });
+    if (count === 0) throw new Error("Variant not found");
+  },
+  supplier_add: ({ storeId, userId }, data) =>
+    linkVariant({
+      storeId,
+      userId,
+      variantId: field(data, "variantId", "string"),
+      ref: field(data, "ref", "string"),
+    }).then(() => undefined),
 };
 
 export type DecideResult =

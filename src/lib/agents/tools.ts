@@ -3,10 +3,16 @@ import { OpportunityScorer } from "@/lib/research/scoring";
 import { ACTIVE_META } from "@/lib/meta/status";
 import { CAPABILITIES, hasCapability, type StoreAccessGrant } from "@/lib/auth/capabilities";
 import type { MessageKey } from "@/lib/i18n";
+import { WRITE_TOOLS } from "./write-tools";
+import { ToolInputError } from "./errors";
+
+export { ToolInputError };
 
 /** Contexto que el endpoint arma después de autenticar y verificar acceso a la tienda. */
 export type ToolContext = {
   storeId: string;
+  /** Usuario autenticado que conversa: queda como autor de las solicitudes. */
+  userId: string;
   grants: StoreAccessGrant[];
 };
 
@@ -33,13 +39,6 @@ export type AgentTool = {
   parseInput: (raw: unknown) => Record<string, unknown>;
   run: (ctx: ToolContext, input: Record<string, unknown>) => Promise<ToolRun>;
 };
-
-export class ToolInputError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ToolInputError";
-  }
-}
 
 /** Decimal de Prisma, number o null → number o null. Nunca convierte ausencia en cero. */
 const num = (value: unknown): number | null => {
@@ -646,6 +645,7 @@ export const AGENT_TOOLS: AgentTool[] = [
   problemasFulfillment,
   campanasMeta,
   estadoIntegraciones,
+  ...WRITE_TOOLS,
 ];
 
 export const findTool = (name: string) => AGENT_TOOLS.find((tool) => tool.name === name);
