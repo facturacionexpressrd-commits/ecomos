@@ -276,7 +276,7 @@ export default function AgentWorkbench({ storeId, storeName }: { storeId: string
                     <span
                       role="button"
                       tabIndex={0}
-                      aria-label="Eliminar conversación"
+                      aria-label={t("chat.deleteConversation")}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (confirm("¿Eliminar esta conversación? No se puede deshacer.")) {

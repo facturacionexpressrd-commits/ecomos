@@ -1,5 +1,7 @@
 # Progress
 
+2026-12-23 — i18n: the Orchestrator home page follows the chosen language.
+
 2026-12-23 — i18n: Brain, Activity, Brief and Architecture follow the chosen language. The nightly notification and
 email keep Spanish (no per-user language stored).
 

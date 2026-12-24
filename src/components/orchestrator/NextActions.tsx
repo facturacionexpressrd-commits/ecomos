@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 
 export type NextAction = {
   id: string;
@@ -7,7 +8,7 @@ export type NextAction = {
   rationale: string;
 };
 
-export function NextActions({
+export async function NextActions({
   actions,
   total,
   storeId,
@@ -16,21 +17,22 @@ export function NextActions({
   total: number;
   storeId: string;
 }) {
+  const t = await getT();
   return (
     <section className="rounded-2xl border border-neutral-200 bg-white p-5">
       <header className="mb-3 flex items-center justify-between">
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">
-          Qué hacer ahora
+          {t("home.now")}
         </p>
         <span className="text-[11px] text-neutral-400">
-          {total} {total === 1 ? "pendiente" : "pendientes"}
+          {t(total === 1 ? "home.pendingOne" : "home.pendingMany", { count: total })}
         </span>
       </header>
 
       <ul className="flex flex-col gap-2.5">
         {actions.length === 0 ? (
           <li className="rounded-lg border border-dashed border-neutral-200 py-6 text-center text-xs text-neutral-400">
-            Sin acciones pendientes. El orquestador avisará cuando algo necesite tu firma.
+            {t("home.noActions")}
           </li>
         ) : (
           actions.map((a) => (
@@ -51,7 +53,7 @@ export function NextActions({
                 href={`/dashboard/approvals?store=${storeId}`}
                 className="shrink-0 rounded-lg bg-lime-300 px-3 py-1.5 text-xs font-semibold text-neutral-950 hover:bg-lime-400"
               >
-                Revisar
+                {t("home.review")}
               </Link>
             </li>
           ))
@@ -59,7 +61,7 @@ export function NextActions({
       </ul>
 
       <p className="mt-3 border-t border-neutral-100 pt-3 text-[11px] text-neutral-400">
-        Nada sale sin tu firma. Lo demás corre solo.
+        {t("home.footer")}
       </p>
     </section>
   );
