@@ -130,6 +130,24 @@ export async function refreshShopifyToken(shop: string, refreshToken: string): P
   });
 }
 
+/**
+ * Cambia un token offline permanente por un par que expira, sin sesión de usuario. Shopify invalida
+ * el anterior; si la respuesta se pierde, repetir con el mismo token (hasta 7 días) devuelve el mismo par.
+ */
+export async function exchangeLegacyToken(shop: string, accessToken: string): Promise<ShopifyTokenResponse> {
+  const app = appForShop(shop);
+  const offline = "urn:shopify:params:oauth:token-type:offline-access-token";
+  return postTokenEndpoint(shop, {
+    client_id: app.apiKey,
+    client_secret: app.apiSecret,
+    grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+    subject_token: accessToken,
+    subject_token_type: offline,
+    requested_token_type: offline,
+    expiring: "1",
+  });
+}
+
 export async function shopifyGraphQL<T>(
   shop: string,
   accessToken: string,
