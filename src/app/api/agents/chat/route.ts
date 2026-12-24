@@ -15,7 +15,7 @@ import {
 
 /**
  * Chat del agente EcomOS Operator. Autentica con Supabase, verifica el acceso del usuario a la
- * tienda pedida y solo entonces deja que Claude use herramientas de lectura acotadas a esa tienda.
+ * tienda pedida y solo entonces deja que Claude use herramientas acotadas a esa tienda (lectura y propuestas que requieren aprobación).
  * El `storeId` del navegador nunca se confía: se valida contra las concesiones del usuario.
  */
 export async function POST(req: NextRequest) {
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
   try {
     const result = await runAgentTurn({
       apiKey,
-      ctx: { storeId, grants },
+      ctx: { storeId, userId: user.id, grants },
       storeName: store.name,
       tools,
       history: sanitizeHistory(history),
@@ -119,7 +119,6 @@ export async function POST(req: NextRequest) {
       activity: result.activity,
       sources: result.sources,
       truncated: result.truncated,
-      readOnly: true,
     });
   } catch (error) {
     if (error instanceof AnthropicUnavailableError) {

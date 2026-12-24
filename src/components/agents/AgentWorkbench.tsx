@@ -319,7 +319,7 @@ export default function AgentWorkbench({ storeId, storeName }: { storeId: string
               {active ? active.title : "EcomOS Operator"}
             </p>
             <p className="text-[11px] text-neutral-500">
-              Analizando <strong className="font-medium text-neutral-700">{storeName}</strong> · solo lectura
+              Analizando <strong className="font-medium text-neutral-700">{storeName}</strong> · los cambios requieren aprobación
             </p>
           </div>
         </header>
@@ -335,7 +335,7 @@ export default function AgentWorkbench({ storeId, storeName }: { storeId: string
                   ¿Qué quieres saber hoy sobre {storeName}?
                 </p>
                 <p className="mt-1 text-xs text-neutral-500">
-                  El Operator es solo lectura — hace preguntas por ti, no mueve dinero.
+                  El Operator consulta tus datos y propone cambios; nada se aplica sin tu aprobación.
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2 px-3">

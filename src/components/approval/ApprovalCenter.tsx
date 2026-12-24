@@ -45,6 +45,8 @@ const ACTION_TYPE_KEYS: Record<string, MessageKey> = {
   campaign_launch: "approvalCenter.action.campaign_launch",
   product_publish: "approvalCenter.action.product_publish",
   order_fulfillment: "approvalCenter.action.order_fulfillment",
+  campaign_pause: "approvalCenter.action.campaign_pause",
+  cost_update: "approvalCenter.action.cost_update",
 };
 
 /** Tipos sin puntuación de confianza: son propuestas para el criterio humano, no pronósticos. */
@@ -248,7 +250,7 @@ export default function ApprovalCenter({ storeId }: ApprovalCenterProps) {
                         >
                           {priorityLabel(approval.priority)}
                         </span>
-                        {!NO_CONFIDENCE.has(approval.actionType) && (
+                        {!NO_CONFIDENCE.has(approval.actionType) && Number(approval.confidenceScore) > 0 && (
                           <span className="text-xs text-faint">
                             {t("approvalCenter.confidentShort", {
                               value: (approval.confidenceScore * 100).toFixed(0),
@@ -296,7 +298,7 @@ export default function ApprovalCenter({ storeId }: ApprovalCenterProps) {
                     {priorityLabel(selectedApproval.priority)}
                   </p>
                 </div>
-                {!NO_CONFIDENCE.has(selectedApproval.actionType) && (
+                {!NO_CONFIDENCE.has(selectedApproval.actionType) && Number(selectedApproval.confidenceScore) > 0 && (
                   <div className="rounded bg-white/5 p-4">
                     <p className="text-sm text-lo">{t("approvalCenter.confidence")}</p>
                     <p className="mt-1 text-2xl font-bold text-gold-hi">

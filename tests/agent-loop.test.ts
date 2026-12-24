@@ -12,7 +12,7 @@ import { CAPABILITIES, type StoreAccessGrant } from "@/lib/auth/capabilities";
 const grants: StoreAccessGrant[] = [
   { storeId: "store-a", capabilities: ["store:read", "orders:read"] },
 ];
-const ctx = { storeId: "store-a", grants };
+const ctx = { storeId: "store-a", userId: "user-1", grants };
 
 /** Respuesta de Anthropic con un bloque de texto. */
 const textReply = (text: string) => ({ content: [{ type: "text", text }] });
@@ -376,7 +376,7 @@ describe("runAgentTurn", () => {
     expect(error).toBeInstanceOf(AnthropicUnavailableError);
   });
 
-  it("never sends a write instruction: the published tool list is read-only", async () => {
+  it("tells the model it can only propose changes, never apply them", async () => {
     const { impl, bodies } = fakeFetch([textReply("ok")]);
     await runAgentTurn({
       apiKey: "k",
@@ -389,7 +389,7 @@ describe("runAgentTurn", () => {
     });
 
     const system = String(bodies[0].system);
-    expect(system).toMatch(/solo lectura/i);
-    expect(system).toMatch(/no creas, publicas, borras ni modificas/i);
+    expect(system).toMatch(/Nunca modificas la tienda/);
+    expect(system).toMatch(/pendiente de aprobación/);
   });
 });

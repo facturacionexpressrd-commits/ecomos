@@ -1,5 +1,9 @@
 # Progress
 
+2026-12-24 — Operator write actions, approval-gated: `src/lib/agents/write-tools.ts` (campaign pause/activate/budget,
+variant cost, price as a recorded decision, CJ supplier link). New executors `campaign_pause`, `cost_update`,
+`supplier_add` in `src/lib/approval/decide.ts`. No schema change. Inventory adjustments and supplier orders are not built.
+
 2026-12-23 — i18n: the Orchestrator home page follows the chosen language.
 
 2026-12-23 — i18n: Brain, Activity, Brief and Architecture follow the chosen language. The nightly notification and

@@ -149,11 +149,11 @@ Two separate things live under "agents". Don't conflate them.
 `/dashboard/agents` → `POST /api/agents/chat` → `src/lib/agents/`. A Claude tool-use loop that runs **in this app**, on the provider in `src/lib/ai/providers/claude.ts`.
 
 - `permissions.ts` — skill registry with a `PermissionLevel` union (`auto | confirm | approval | human | never`). A skill with no real backing is `available: false` and the UI labels it unavailable instead of simulating it.
-- `tools.ts` — seven **read-only** tools: saved research opportunities (scored by the existing `OpportunityScorer`), store summary, catalog, orders, fulfillment exceptions, Meta campaigns, integration status. Every query filters by the server-verified `storeId`; no tool schema accepts a `storeId`; no customer PII, tokens or `raw` blobs leave the server.
+- `tools.ts` — seven read-only tools: saved research opportunities (scored by the existing `OpportunityScorer`), store summary, catalog, orders, fulfillment exceptions, Meta campaigns, integration status. Every query filters by the server-verified `storeId`; no tool schema accepts a `storeId`; no customer PII, tokens or `raw` blobs leave the server.
 - `loop.ts` — bounded: 5 rounds, 8 tool calls, 1600 output tokens, 6000 chars per tool result. Tools resolve from the caller's allowed list, so a tool the user lacks the capability for is refused without touching the database.
 - Quota: `agentChatQuotaExceeded` in `src/lib/limits.ts`, counted from `AuditLog` rows with action `agent.chat` (10/min, 200/day per store).
 
-It has **no write tools**. Adding one means a capability check, an explicit user confirmation, and the existing approvals flow — not a new tool on its own.
+It never changes the store directly. `write-tools.ts` has three `proponer_*` tools (campaign pause/activate/budget, variant cost/price, CJ supplier link) that only create a pending `ApprovalAction`; a user with `approvals:decide` applies it through `lib/approval/decide.ts`. Price changes have no executor (Shopify is read-only). A new write tool follows the same pattern: capability check, pending approval, server-written description.
 
 ### Runable (external, largely unfinished — do not describe it as live)
 

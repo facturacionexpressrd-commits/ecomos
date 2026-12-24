@@ -53,6 +53,8 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: "auto",
       };
     }
+    case "approval.requested":
+      return { agent: "EcomOS Operator", module: "Cerebro", text: t("act.requested"), status: "persona" };
     case "approval.decided": {
       const decision = str(m, "decision");
       const outcome = str(m, "outcome");
@@ -66,7 +68,11 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
               ? t("act.creative")
               : type === "support_escalation"
                 ? t("act.supportCase")
-              : type;
+                : type === "campaign_pause"
+                  ? t("act.pause")
+                  : type === "cost_update"
+                    ? t("act.costChange")
+                    : type;
       if (outcome === "failed") return { agent: "Approval Agent", module: "Cerebro", text: t("act.execFailed", { label }), status: "error" };
       if (decision === "rejected") return { agent: "Approval Agent", module: "Cerebro", text: t("act.rejected", { label }), status: "rechazado" };
       return {
