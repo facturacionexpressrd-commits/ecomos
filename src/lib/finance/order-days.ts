@@ -6,7 +6,7 @@
 // día con pauta y uno sin pauta quedan iguales; la pauta se resta aparte desde MetaSpendDaily.
 
 import { prisma } from "@/lib/db";
-import { buildDailyMetric } from "@/lib/finance/daily";
+import { buildDailyMetric, paidByHand } from "@/lib/finance/daily";
 
 /** Días UTC (a medianoche) en los que hubo órdenes, sin repetir y en orden. Puro. */
 export function utcOrderDays(placedAts: Date[]): Date[] {
@@ -33,6 +33,7 @@ export async function computeDailyMetric(storeId: string, date: Date) {
       select: {
         totalPrice: true,
         refunds: { select: { amount: true } },
+        transactions: { select: { kind: true, status: true, gateway: true } },
         lineItems: { select: { quantity: true, variant: { select: { cost: true } } } },
       },
     }),
@@ -44,6 +45,7 @@ export async function computeDailyMetric(storeId: string, date: Date) {
     orders: orders.map((o) => ({
       totalPrice: o.totalPrice.toNumber(),
       refunded: o.refunds.reduce((sum, r) => sum + r.amount.toNumber(), 0),
+      noFee: paidByHand(o.transactions),
     })),
     lines: orders.flatMap((o) =>
       o.lineItems.map((l) => ({ quantity: l.quantity, unitCost: l.variant?.cost?.toNumber() ?? null }))
@@ -55,6 +57,7 @@ type PeriodOrder = {
   placedAt: Date;
   totalPrice: number;
   refunded: number;
+  noFee?: boolean;
   lines: { quantity: number; unitCost: number | null }[];
 };
 
@@ -83,6 +86,7 @@ export async function loadPeriodMetrics(storeId: string, since: Date) {
         placedAt: true,
         totalPrice: true,
         refunds: { select: { amount: true } },
+        transactions: { select: { kind: true, status: true, gateway: true } },
         lineItems: { select: { quantity: true, variant: { select: { cost: true } } } },
       },
     }),
@@ -92,6 +96,7 @@ export async function loadPeriodMetrics(storeId: string, since: Date) {
       placedAt: o.placedAt,
       totalPrice: o.totalPrice.toNumber(),
       refunded: o.refunds.reduce((sum, r) => sum + r.amount.toNumber(), 0),
+      noFee: paidByHand(o.transactions),
       lines: o.lineItems.map((l) => ({ quantity: l.quantity, unitCost: l.variant?.cost?.toNumber() ?? null })),
     })),
     { feePercent: store.paymentFeePercent.toNumber(), feeFixed: store.paymentFeeFixed.toNumber() }
