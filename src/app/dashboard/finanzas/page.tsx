@@ -9,22 +9,26 @@ import { LiveTicker } from "@/components/orchestrator/LiveTicker";
 import { ApprovalQueue, type PendingApproval } from "@/components/orchestrator/ApprovalQueue";
 import { EXECUTORS } from "@/lib/approval/decide";
 import { buildPeriodPnl, productMargins } from "@/lib/finance/period-pnl";
+import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 import { spendByChannel, CHANNEL_LABEL } from "@/lib/finance/ad-spend";
 import { projectNext } from "@/lib/finance/projection";
 import { SpendCapForm } from "@/components/orchestrator/SpendCapForm";
 
 // Finanzas: el brief de una página con datos reales de la tienda — qué vendió, qué costó, cuánto
-// quedó y qué decidir. Ventana fija de 7 días para ingresos, costos y pauta (la misma para todo).
-// Fuentes: DailyFinancialMetric (trabajo nocturno), MetaSpendDaily, OrderLineItem + costo por
-// variante, y ApprovalAction pendientes.
+// quedó y qué decidir. El periodo se elige (7, 30 o 60 días) y es el mismo para ingresos, costos y pauta.
+// Fuentes: Order y OrderLineItem + costo por variante, gasto de pauta y ApprovalAction pendientes. La
+// proyección usa DailyFinancialMetric (cierre nocturno).
 
-const WINDOW_DAYS = 7;
+// 60 es lo más atrás que Shopify entrega órdenes sin el permiso read_all_orders.
+const PERIODS = [7, 30, 60];
+const DEFAULT_PERIOD = 30;
 const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 const toNum = (d: { toNumber: () => number } | null | undefined) => (d ? d.toNumber() : 0);
 
-export default async function FinancePage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
-  const { store: requestedStoreId } = await searchParams;
+export default async function FinancePage({ searchParams }: { searchParams: Promise<{ store?: string; days?: string }> }) {
+  const { store: requestedStoreId, days: requestedDays } = await searchParams;
+  const days = PERIODS.find((d) => String(d) === requestedDays) ?? DEFAULT_PERIOD;
 
   const t = await getT();
   const locale = (await getLocale()) === "en" ? "en-US" : "es-DO";
@@ -51,7 +55,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   const since = new Date();
   since.setUTCHours(0, 0, 0, 0);
-  since.setUTCDate(since.getUTCDate() - (WINDOW_DAYS - 1));
+  since.setUTCDate(since.getUTCDate() - (days - 1));
 
   // Base de la proyección: los 14 días completos anteriores a hoy.
   const todayStart = new Date();
@@ -61,10 +65,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   const [store, metrics, spend, lines, latestOrder, pending, variantsMissingCost, metrics14, spend14] = await Promise.all([
     prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true, dailyAdSpendCap: true } }),
-    prisma.dailyFinancialMetric.findMany({
-      where: { storeId, date: { gte: since } },
-      select: { date: true, grossRevenue: true, refunds: true, fees: true, cogs: true },
-    }),
+    loadPeriodMetrics(storeId, since),
     loadAdSpend(storeId, { gte: since }),
     prisma.orderLineItem.findMany({
       where: { storeId, order: { placedAt: { gte: since } } },
@@ -94,13 +95,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
 
   const pnl = buildPeriodPnl(
-    metrics.map((m) => ({
-      date: m.date,
-      grossRevenue: toNum(m.grossRevenue),
-      refunds: toNum(m.refunds),
-      fees: toNum(m.fees),
-      cogs: toNum(m.cogs),
-    })),
+    metrics,
     spend.map((s) => ({ date: s.date, spend: toNum(s.spend) }))
   );
 
@@ -119,7 +114,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         : []
     )
   );
-  const unitsSold = margins.reduce((s, m) => s + m.units, 0);
+  // Todas las líneas, también las de productos borrados o personalizados que no salen en `margins`.
+  const unitsSold = lines.reduce((s, l) => s + l.quantity, 0);
 
   const pnl14 = buildPeriodPnl(
     metrics14.map((m) => ({
@@ -160,9 +156,18 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         title={t("fin.title")}
         subtitle={t("fin.subtitle")}
         action={
-          <span className="rounded-full bg-neutral-900 px-3 py-1 text-[11px] font-medium text-white">
-            {t("fin.window", { days: WINDOW_DAYS })}
-          </span>
+          <nav aria-label={t("fin.period")} className="flex gap-1 rounded-full border border-neutral-200 bg-white p-1">
+            {PERIODS.map((d) => (
+              <Link
+                key={d}
+                href={`/dashboard/finanzas?store=${storeId}&days=${d}`}
+                aria-current={d === days ? "page" : undefined}
+                className={`rounded-full px-3 py-1 text-[11px] font-medium ${d === days ? "bg-neutral-900 text-white" : "text-neutral-600"}`}
+              >
+                {t("fin.days", { days: d })}
+              </Link>
+            ))}
+          </nav>
         }
       />
 
@@ -231,7 +236,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         {hasData && (
           <section className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-5">
             <header>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">{t("fin.pnl", { days: WINDOW_DAYS })}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-500">{t("fin.pnl", { days })}</p>
               <p className="text-xs text-neutral-400">{t("fin.closed")}</p>
             </header>
 

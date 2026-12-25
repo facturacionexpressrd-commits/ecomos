@@ -3,6 +3,9 @@
 2026-12-25 — `listar_productos` no longer stops at 10 variants per product: it returns all that fit the tool-result
 limit, the real matching totals, and says when the list is partial. No schema or permission change.
 
+2026-12-25 — Finance has a 7/30/60-day selector (default 30) and reads the period straight from orders; units count
+every order line. No schema change.
+
 2026-12-24 — Legacy Shopify tokens migrate themselves: the nightly job exchanges a non-expiring offline token for an
 expiring pair (token exchange, no user session; `migrateLegacyToken` in `src/lib/shopify/token.ts`). No schema change.
 

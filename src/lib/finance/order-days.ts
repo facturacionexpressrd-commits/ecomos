@@ -51,6 +51,53 @@ export async function computeDailyMetric(storeId: string, date: Date) {
   });
 }
 
+type PeriodOrder = {
+  placedAt: Date;
+  totalPrice: number;
+  refunded: number;
+  lines: { quantity: number; unitCost: number | null }[];
+};
+
+/** Una fila por día UTC con órdenes, con la misma cuenta que el cierre nocturno. Pura. */
+export function metricsByDay(orders: PeriodOrder[], fees: { feePercent: number; feeFixed: number }) {
+  return utcOrderDays(orders.map((o) => o.placedAt)).map((date) => {
+    const key = date.toISOString().slice(0, 10);
+    const ofDay = orders.filter((o) => o.placedAt.toISOString().slice(0, 10) === key);
+    return { date, ...buildDailyMetric({ ...fees, orders: ofDay, lines: ofDay.flatMap((o) => o.lines) }) };
+  });
+}
+
+/**
+ * Utilidad por día directo de las órdenes. El cierre nocturno solo cubre 14 días, así que un periodo
+ * más largo leído de DailyFinancialMetric podría salir incompleto.
+ */
+export async function loadPeriodMetrics(storeId: string, since: Date) {
+  const [store, orders] = await Promise.all([
+    prisma.store.findUniqueOrThrow({
+      where: { id: storeId },
+      select: { paymentFeePercent: true, paymentFeeFixed: true },
+    }),
+    prisma.order.findMany({
+      where: { storeId, placedAt: { gte: since } },
+      select: {
+        placedAt: true,
+        totalPrice: true,
+        refunds: { select: { amount: true } },
+        lineItems: { select: { quantity: true, variant: { select: { cost: true } } } },
+      },
+    }),
+  ]);
+  return metricsByDay(
+    orders.map((o) => ({
+      placedAt: o.placedAt,
+      totalPrice: o.totalPrice.toNumber(),
+      refunded: o.refunds.reduce((sum, r) => sum + r.amount.toNumber(), 0),
+      lines: o.lineItems.map((l) => ({ quantity: l.quantity, unitCost: l.variant?.cost?.toNumber() ?? null })),
+    })),
+    { feePercent: store.paymentFeePercent.toNumber(), feeFixed: store.paymentFeeFixed.toNumber() }
+  );
+}
+
 /** Escribe (o corrige) la fila diaria de un día. */
 export async function upsertDailyMetric(storeId: string, date: Date) {
   const { unknownCostLineItems, unknownCostUnits, ...metric } = await computeDailyMetric(storeId, date);
