@@ -1,5 +1,8 @@
 # Progress
 
+2026-12-24 — Operator chat history is saved per user and store (`AgentConversation`, migration
+`20261224000000_agent_conversations`; `src/lib/agents/history.ts`). Apply the migration before deploying.
+
 2026-12-24 — Legacy Shopify tokens migrate themselves: the nightly job exchanges a non-expiring offline token for an
 expiring pair (token exchange, no user session; `migrateLegacyToken` in `src/lib/shopify/token.ts`). No schema change.
 

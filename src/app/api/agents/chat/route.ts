@@ -5,6 +5,7 @@ import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/c
 import { agentChatQuotaExceeded, AGENT_CHAT_AUDIT_ACTION } from "@/lib/limits";
 import { reportError } from "@/lib/alerts";
 import { toolsForGrants } from "@/lib/agents/tools";
+import { isConversationId, saveExchange } from "@/lib/agents/history";
 import { getLocale } from "@/lib/i18n/server";
 import {
   AGENT_LIMITS,
@@ -35,10 +36,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Cuerpo de la solicitud inválido." }, { status: 400 });
   }
 
-  const { storeId, message, history } = (body ?? {}) as {
+  const { storeId, message, history, conversationId } = (body ?? {}) as {
     storeId?: unknown;
     message?: unknown;
     history?: unknown;
+    conversationId?: unknown;
   };
 
   if (typeof storeId !== "string" || !storeId) {
@@ -114,7 +116,26 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // Guardar el historial nunca tumba la respuesta: si falla, queda en el navegador.
+    let saved = false;
+    if (isConversationId(conversationId)) {
+      try {
+        saved = await saveExchange({
+          conversationId,
+          organizationId: store.organizationId,
+          storeId,
+          userId: user.id,
+          question: message.trim(),
+          reply: result.reply,
+          metadata: { activity: result.activity, sources: result.sources, truncated: result.truncated },
+        });
+      } catch (error) {
+        await reportError(error, { where: "Agent chat history", storeId });
+      }
+    }
+
     return NextResponse.json({
+      saved,
       reply: result.reply,
       activity: result.activity,
       sources: result.sources,

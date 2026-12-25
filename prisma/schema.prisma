@@ -192,6 +192,7 @@ model Organization {
   supplierConnections SupplierConnection[]
   invitations Invitation[]
   auditLogs   AuditLog[]
+  agentConversations AgentConversation[]
 }
 
 // id matches the Supabase auth.users.id (uuid) — no separate password/identity here.
@@ -205,6 +206,7 @@ model User {
   organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   storeAccess  UserStoreAccess[]
   auditLogs    AuditLog[]
+  agentConversations AgentConversation[]
   notifications Notification[]
   notificationPreferences NotificationPreferences?
 
@@ -261,6 +263,7 @@ model Store {
   access       UserStoreAccess[]
   invitations  Invitation[]
   auditLogs    AuditLog[]
+  agentConversations AgentConversation[]
 
   products         Product[]
   productVariants  ProductVariant[]
@@ -373,6 +376,40 @@ model AuditLog {
   store        Store?       @relation(fields: [storeId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, createdAt])
+}
+
+// Conversaciones guardadas del Operator: solo el texto visible y lo que la interfaz muestra, nunca
+// resultados crudos de herramientas. El id lo genera el navegador (UUID); la propiedad se valida al escribir.
+model AgentConversation {
+  id             String   @id
+  organizationId String
+  storeId        String
+  userId         String
+  title          String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  store        Store                      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user         User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages     AgentConversationMessage[]
+
+  @@index([userId, storeId, updatedAt])
+  @@index([organizationId])
+  @@index([storeId])
+}
+
+model AgentConversationMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String // user | assistant
+  content        String
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  conversation AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
 }
 
 // ---------- Phase 1: Shopify sync ----------
