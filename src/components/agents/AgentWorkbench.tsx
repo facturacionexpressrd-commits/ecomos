@@ -11,6 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
+import { mergeThreads } from "@/lib/agents/merge-threads";
 import type { MessageKey } from "@/lib/i18n";
 
 type Activity = { tool: string; status: "ok" | "error"; detail?: string };
@@ -31,7 +32,26 @@ type Thread = {
   createdAt: number;
   updatedAt: number;
   turns: Turn[];
+  /** Ya está en el servidor. */
+  saved?: boolean;
 };
+
+type StoredConversation = {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: { id: string; role: "user" | "assistant"; content: string; metadata: Partial<Turn> | null }[];
+};
+
+const toThread = (c: StoredConversation): Thread => ({
+  id: c.id,
+  title: c.title,
+  createdAt: Date.parse(c.createdAt),
+  updatedAt: Date.parse(c.updatedAt),
+  saved: true,
+  turns: c.messages.map((m) => ({ ...(m.metadata ?? {}), id: m.id, role: m.role, content: m.content })),
+});
 
 const STORAGE_KEY = (storeId: string) => `ecomos:agent-threads:${storeId}`;
 
@@ -51,7 +71,7 @@ const SUGGESTION_KEYS: MessageKey[] = [
 
 function newThread(): Thread {
   const now = Date.now();
-  return { id: nextId("t"), title: "Nueva conversación", createdAt: now, updatedAt: now, turns: [] };
+  return { id: crypto.randomUUID(), title: "Nueva conversación", createdAt: now, updatedAt: now, turns: [] };
 }
 
 function shortTitle(text: string, max = 40): string {
@@ -101,6 +121,24 @@ export default function AgentWorkbench({ storeId, storeName }: { storeId: string
   }, [storeId]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  // Trae lo guardado en el servidor (otros equipos). Si falla, queda lo del navegador.
+  useEffect(() => {
+    let cancelled = false;
+    const requestedAt = Date.now();
+    fetch(`/api/agents/conversations?storeId=${encodeURIComponent(storeId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !Array.isArray(data?.conversations)) return;
+        const remote = (data.conversations as StoredConversation[]).map(toThread);
+        setThreads((cur) => mergeThreads(cur, remote, requestedAt));
+        setActiveId((id) => id ?? remote[0]?.id ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId]);
+
   // Persist on every change — tiny payload, no debounce needed.
   useEffect(() => {
     if (!hydrated) return;
@@ -137,6 +175,10 @@ export default function AgentWorkbench({ storeId, storeName }: { storeId: string
   }
 
   function deleteThread(id: string) {
+    if (threads.find((th) => th.id === id)?.saved) {
+      // Si falla, la conversación reaparece al recargar.
+      fetch(`/api/agents/conversations?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+    }
     setThreads((cur) => {
       const next = cur.filter((th) => th.id !== id);
       if (id === activeId) setActiveId(next[0]?.id ?? null);
@@ -183,7 +225,7 @@ export default function AgentWorkbench({ storeId, storeName }: { storeId: string
       const response = await fetch("/api/agents/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeId, message: question, history }),
+        body: JSON.stringify({ storeId, message: question, history, conversationId: threadId }),
       });
       const data = await response.json().catch(() => ({}));
 
@@ -207,7 +249,9 @@ export default function AgentWorkbench({ storeId, storeName }: { storeId: string
       const replyStamp = Date.now();
       setThreads((cur) =>
         cur.map((th) =>
-          th.id === threadId ? { ...th, updatedAt: replyStamp, turns: [...th.turns, reply] } : th
+          th.id === threadId
+            ? { ...th, updatedAt: replyStamp, saved: th.saved || data.saved === true, turns: [...th.turns, reply] }
+            : th
         )
       );
     } catch (cause) {
