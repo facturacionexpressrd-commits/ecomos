@@ -269,13 +269,44 @@ const resumenTienda: AgentTool = {
   },
 };
 
+// El bucle corta cada resultado a 6000 caracteres: el catálogo se ajusta antes, por variantes
+// completas, y dice cuántas quedaron fuera en vez de cortarse en silencio.
+const CATALOG_BUDGET = 5200;
+
+export function fitVariants<T extends { variantes: unknown[] }>(products: T[], budget = CATALOG_BUDGET) {
+  const out: (T & { variantesNoMostradas?: number })[] = [];
+  let used = 0;
+  let omitted = 0;
+  for (const product of products) {
+    let room = budget - used - JSON.stringify({ ...product, variantes: [] }).length;
+    const variantes: unknown[] = [];
+    for (const variant of product.variantes) {
+      const size = JSON.stringify(variant).length + 1;
+      if (size > room) break;
+      room -= size;
+      variantes.push(variant);
+    }
+    const missing = product.variantes.length - variantes.length;
+    omitted += missing;
+    // Lleno: nada de este producto cabe. Se cuenta como omitido.
+    if (variantes.length === 0 && product.variantes.length > 0) {
+      used = budget;
+      continue;
+    }
+    out.push({ ...product, variantes, ...(missing > 0 ? { variantesNoMostradas: missing } : {}) });
+    used = budget - room;
+  }
+  return { products: out, omitted };
+}
+
 /** Catálogo con variantes, precios, costos registrados e inventario. */
 const listarProductos: AgentTool = {
   name: "listar_productos",
   skillKey: "catalog_review",
   description:
     "Lista productos de la tienda con sus variantes: SKU, precio, costo registrado manualmente e inventario " +
-    "disponible. El costo puede estar vacío si nadie lo registró.",
+    "disponible. El costo puede estar vacío si nadie lo registró. Con soloSinCosto devuelve solo las " +
+    "variantes sin costo. variantesCoincidentes es el total real, aunque no quepan todas en la respuesta.",
   requiredCapability: CAPABILITIES.storeRead,
   inputSchema: {
     type: "object",
@@ -298,21 +329,29 @@ const listarProductos: AgentTool = {
     };
   },
   run: async (ctx, input) => {
+    const variantFilter = input.soloSinCosto ? { cost: null } : {};
+    const where = {
+      storeId: ctx.storeId,
+      title: input.busqueda
+        ? { contains: input.busqueda as string, mode: "insensitive" as const }
+        : undefined,
+      variants: input.soloSinCosto ? { some: { cost: null } } : undefined,
+    };
+    const productCount = await prisma.product.count({ where });
+    const variantCount = await prisma.productVariant.count({
+      where: { storeId: ctx.storeId, product: where, ...variantFilter },
+    });
     const products = await prisma.product.findMany({
-      where: {
-        storeId: ctx.storeId,
-        title: input.busqueda
-          ? { contains: input.busqueda as string, mode: "insensitive" }
-          : undefined,
-        variants: input.soloSinCosto ? { some: { cost: null } } : undefined,
-      },
+      where,
       orderBy: { updatedAt: "desc" },
       take: input.limite as number,
       select: {
         title: true,
         status: true,
         variants: {
-          take: 10,
+          where: variantFilter,
+          orderBy: { title: "asc" },
+          take: 100,
           select: {
             sku: true,
             title: true,
@@ -324,10 +363,8 @@ const listarProductos: AgentTool = {
       },
     });
 
-    return {
-      data: {
-        total: products.length,
-        productos: products.map((product) => ({
+    const fitted = fitVariants(
+        products.map((product) => ({
           titulo: product.title,
           estado: product.status,
           variantes: product.variants.map((variant) => ({
@@ -340,10 +377,22 @@ const listarProductos: AgentTool = {
               ? variant.inventoryLevels.reduce((total, level) => total + level.available, 0)
               : null,
           })),
-        })),
+        }))
+    );
+    const shown = fitted.products.reduce((total, product) => total + product.variantes.length, 0);
+
+    return {
+      data: {
+        productosCoincidentes: productCount,
+        variantesCoincidentes: variantCount,
+        variantesMostradas: shown,
+        productos: fitted.products,
         nota:
           "Catálogo sincronizado desde Shopify. El costo es entrada manual por variante; sin costo no se " +
-          "puede calcular margen real.",
+          "puede calcular margen real." +
+          (shown < variantCount
+            ? " Lista parcial: dilo al responder y usa busqueda para ver un producto concreto."
+            : ""),
       },
       source: { labelKey: "source.catalog" },
     };
