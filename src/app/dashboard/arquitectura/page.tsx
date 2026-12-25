@@ -1,3 +1,9 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/db";
+import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
+import { ACTIVE_META } from "@/lib/meta/status";
+import { agentStatus, type AgentName, type AgentStatus, type Need, type Signals } from "@/lib/architecture";
 import { PageHeader } from "@/components/dashboard/ui/PageHeader";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey, T } from "@/lib/i18n";
@@ -18,11 +24,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-// Phase 7: UI shell of the full agent/platform architecture. The agent status is a static
-// placeholder — real status reads from AgentRun once that table exists.
+// Mapa de agentes. El estado de cada uno sale de las conexiones reales de la tienda (ver
+// `lib/architecture.ts`), no de una etiqueta fija.
 
-type Status = "live" | "setup" | "soon";
-type Agent = { name: string; integrations: string[]; status: Status };
+type Agent = { name: AgentName; integrations: string[] };
 type Module = {
   n: string;
   title: string;
@@ -31,10 +36,22 @@ type Module = {
   agents: Agent[];
 };
 
-const STATUS_META: Record<Status, { label: MessageKey; className: string }> = {
+const STATUS_META: Record<AgentStatus["status"], { label: MessageKey; className: string }> = {
   live: { label: "arch.st.live", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  setup: { label: "arch.st.setup", className: "bg-amber-50 text-amber-700 border-amber-200" },
+  connect: { label: "arch.st.connect", className: "bg-amber-50 text-amber-700 border-amber-200" },
+  partial: { label: "arch.st.partial", className: "bg-sky-50 text-sky-700 border-sky-200" },
+  missing: { label: "arch.st.missing", className: "bg-red-50 text-red-700 border-red-200" },
   soon: { label: "arch.st.soon", className: "bg-neutral-100 text-neutral-600 border-neutral-200" },
+};
+
+const NEED_LABEL: Record<Need, MessageKey> = {
+  shopify: "arch.need.shopify",
+  meta: "arch.need.meta",
+  cj: "arch.need.cj",
+  claude: "arch.need.claude",
+  alertWebhook: "arch.need.alertWebhook",
+  supportChannel: "arch.need.supportChannel",
+  nightly: "arch.need.nightly",
 };
 
 const COMMAND: Module = {
@@ -43,10 +60,10 @@ const COMMAND: Module = {
   icon: Terminal,
   tone: "bg-neutral-900 text-lime-300",
   agents: [
-    { name: "Command Agent", integrations: ["Claude", "pg-boss"], status: "live" },
-    { name: "Task Manager Agent", integrations: ["Claude", "pg-boss"], status: "setup" },
-    { name: "Approval Agent", integrations: ["Claude", "Slack"], status: "setup" },
-    { name: "Alert Inbox", integrations: ["Slack", "Resend"], status: "setup" },
+    { name: "Command Agent", integrations: ["Claude", "pg-boss"] },
+    { name: "Task Manager Agent", integrations: ["Claude", "pg-boss"] },
+    { name: "Approval Agent", integrations: ["Claude", "Slack"] },
+    { name: "Alert Inbox", integrations: ["Slack", "Resend"] },
   ],
 };
 
@@ -56,12 +73,12 @@ const INTELLIGENCE: Module = {
   icon: Telescope,
   tone: "bg-sky-100 text-sky-700",
   agents: [
-    { name: "BA Agent", integrations: ["Claude", "Postgres"], status: "live" },
-    { name: "Attribution Agent", integrations: ["Meta Ads", "Shopify"], status: "live" },
-    { name: "Forecast Agent", integrations: ["Claude"], status: "setup" },
-    { name: "Anomaly Agent", integrations: ["Claude", "Sentry"], status: "setup" },
-    { name: "Demand Agent", integrations: ["Shopify", "Postgres"], status: "live" },
-    { name: "P3 Agent", integrations: ["Claude"], status: "soon" },
+    { name: "BA Agent", integrations: ["Claude", "Postgres"] },
+    { name: "Attribution Agent", integrations: ["Meta Ads", "Shopify"] },
+    { name: "Forecast Agent", integrations: ["Claude"] },
+    { name: "Anomaly Agent", integrations: ["Claude", "Sentry"] },
+    { name: "Demand Agent", integrations: ["Shopify", "Postgres"] },
+    { name: "P3 Agent", integrations: ["Claude"] },
   ],
 };
 
@@ -71,8 +88,8 @@ const MARKET_RESEARCH: Module = {
   icon: SearchCheck,
   tone: "bg-sky-100 text-sky-700",
   agents: [
-    { name: "Trend Agent", integrations: ["TikTok", "YouTube"], status: "setup" },
-    { name: "Competitor Agent", integrations: ["Apify", "Meta Ad Library"], status: "setup" },
+    { name: "Trend Agent", integrations: ["TikTok", "YouTube"] },
+    { name: "Competitor Agent", integrations: ["Apify", "Meta Ad Library"] },
   ],
 };
 
@@ -82,10 +99,10 @@ const PRODUCT_OFFER: Module = {
   icon: Package,
   tone: "bg-sky-100 text-sky-700",
   agents: [
-    { name: "P&L Agent", integrations: ["Shopify", "Postgres"], status: "live" },
-    { name: "Pricing Agent", integrations: ["Claude", "Shopify"], status: "setup" },
-    { name: "Positioning Agent", integrations: ["Claude"], status: "setup" },
-    { name: "Offer Builder Agent", integrations: ["Shopify", "Postgres"], status: "live" },
+    { name: "P&L Agent", integrations: ["Shopify", "Postgres"] },
+    { name: "Pricing Agent", integrations: ["Claude", "Shopify"] },
+    { name: "Positioning Agent", integrations: ["Claude"] },
+    { name: "Offer Builder Agent", integrations: ["Shopify", "Postgres"] },
   ],
 };
 
@@ -95,11 +112,11 @@ const SUPPLY: Module = {
   icon: Truck,
   tone: "bg-violet-100 text-violet-700",
   agents: [
-    { name: "Supplier Finder", integrations: ["CJ", "AliExpress"], status: "live" },
-    { name: "Supplier Scoring", integrations: ["Claude", "CJ"], status: "setup" },
-    { name: "QC Agent", integrations: ["Shopify", "Postgres"], status: "live" },
-    { name: "Negotiation Agent", integrations: ["Postgres"], status: "live" },
-    { name: "Inventory Agent", integrations: ["Shopify", "CJ"], status: "live" },
+    { name: "Supplier Finder", integrations: ["CJ", "AliExpress"] },
+    { name: "Supplier Scoring", integrations: ["Claude", "CJ"] },
+    { name: "QC Agent", integrations: ["Shopify", "Postgres"] },
+    { name: "Negotiation Agent", integrations: ["Postgres"] },
+    { name: "Inventory Agent", integrations: ["Shopify", "CJ"] },
   ],
 };
 
@@ -109,10 +126,10 @@ const CREATIVE: Module = {
   icon: Clapperboard,
   tone: "bg-amber-100 text-amber-700",
   agents: [
-    { name: "Creative Strategist", integrations: ["Claude"], status: "setup" },
-    { name: "Hook Agent", integrations: ["Claude"], status: "setup" },
-    { name: "UGC Agent", integrations: ["ElevenLabs", "Runway"], status: "soon" },
-    { name: "Ad Creative Agent", integrations: ["Fal.ai", "Canva"], status: "soon" },
+    { name: "Creative Strategist", integrations: ["Claude"] },
+    { name: "Hook Agent", integrations: ["Claude"] },
+    { name: "UGC Agent", integrations: ["ElevenLabs", "Runway"] },
+    { name: "Ad Creative Agent", integrations: ["Fal.ai", "Canva"] },
   ],
 };
 
@@ -122,12 +139,12 @@ const MARKETING: Module = {
   icon: Megaphone,
   tone: "bg-amber-100 text-amber-700",
   agents: [
-    { name: "Meta Ads Agent", integrations: ["Meta Marketing"], status: "live" },
-    { name: "TikTok Ads Agent", integrations: ["TikTok Ads"], status: "soon" },
-    { name: "Google Ads Agent", integrations: ["Google Ads"], status: "soon" },
-    { name: "Social Agent", integrations: ["Buffer", "Instagram"], status: "setup" },
-    { name: "Email Agent", integrations: ["Resend"], status: "setup" },
-    { name: "SEO Agent", integrations: ["Shopify", "Postgres"], status: "live" },
+    { name: "Meta Ads Agent", integrations: ["Meta Marketing"] },
+    { name: "TikTok Ads Agent", integrations: ["TikTok Ads"] },
+    { name: "Google Ads Agent", integrations: ["Google Ads"] },
+    { name: "Social Agent", integrations: ["Buffer", "Instagram"] },
+    { name: "Email Agent", integrations: ["Resend"] },
+    { name: "SEO Agent", integrations: ["Shopify", "Postgres"] },
   ],
 };
 
@@ -137,10 +154,10 @@ const COMMERCE: Module = {
   icon: ShoppingCart,
   tone: "bg-amber-100 text-amber-700",
   agents: [
-    { name: "Store Agent", integrations: ["Shopify"], status: "live" },
-    { name: "CRO Agent", integrations: ["Shopify", "Postgres"], status: "live" },
-    { name: "UX Agent", integrations: ["Shopify", "Postgres"], status: "live" },
-    { name: "A/B Testing Agent", integrations: ["Shopify", "PostHog"], status: "soon" },
+    { name: "Store Agent", integrations: ["Shopify"] },
+    { name: "CRO Agent", integrations: ["Shopify", "Postgres"] },
+    { name: "UX Agent", integrations: ["Shopify", "Postgres"] },
+    { name: "A/B Testing Agent", integrations: ["Shopify", "PostHog"] },
   ],
 };
 
@@ -150,9 +167,9 @@ const CUSTOMER: Module = {
   icon: Users,
   tone: "bg-pink-100 text-pink-700",
   agents: [
-    { name: "Support Agent", integrations: ["Claude", "Gorgias"], status: "setup" },
-    { name: "Review Agent", integrations: ["Shopify", "Judge.me"], status: "setup" },
-    { name: "Retention Agent", integrations: ["Shopify", "Postgres"], status: "live" },
+    { name: "Support Agent", integrations: ["Claude", "Gorgias"] },
+    { name: "Review Agent", integrations: ["Shopify", "Judge.me"] },
+    { name: "Retention Agent", integrations: ["Shopify", "Postgres"] },
   ],
 };
 
@@ -162,10 +179,10 @@ const OPERATIONS: Module = {
   icon: Headphones,
   tone: "bg-violet-100 text-violet-700",
   agents: [
-    { name: "Order Agent", integrations: ["Shopify", "Stripe"], status: "live" },
-    { name: "Fulfillment Agent", integrations: ["CJ", "Shopify"], status: "live" },
-    { name: "Tracking Agent", integrations: ["17track", "Shopify"], status: "setup" },
-    { name: "Returns Agent", integrations: ["Shopify", "Claude"], status: "setup" },
+    { name: "Order Agent", integrations: ["Shopify", "Stripe"] },
+    { name: "Fulfillment Agent", integrations: ["CJ", "Shopify"] },
+    { name: "Tracking Agent", integrations: ["17track", "Shopify"] },
+    { name: "Returns Agent", integrations: ["Shopify", "Claude"] },
   ],
 };
 
@@ -175,10 +192,10 @@ const FINANCE: Module = {
   icon: Wallet,
   tone: "bg-emerald-100 text-emerald-700",
   agents: [
-    { name: "Finance Agent", integrations: ["Stripe", "Shopify"], status: "live" },
-    { name: "P&L Agent", integrations: ["Postgres"], status: "live" },
-    { name: "Cash Flow Agent", integrations: ["Plaid", "Stripe"], status: "soon" },
-    { name: "Kreipt Agent", integrations: ["Claude"], status: "soon" },
+    { name: "Finance Agent", integrations: ["Stripe", "Shopify"] },
+    { name: "P&L Agent", integrations: ["Postgres"] },
+    { name: "Cash Flow Agent", integrations: ["Plaid", "Stripe"] },
+    { name: "Kreipt Agent", integrations: ["Claude"] },
   ],
 };
 
@@ -188,10 +205,10 @@ const RISK: Module = {
   icon: ShieldCheck,
   tone: "bg-neutral-200 text-neutral-700",
   agents: [
-    { name: "Fraud Agent", integrations: ["Stripe Radar"], status: "live" },
-    { name: "Chargeback Agent", integrations: ["Stripe"], status: "live" },
-    { name: "Compliance Agent", integrations: ["Claude"], status: "live" },
-    { name: "Spend Guard Agent", integrations: ["Meta Ads", "Postgres"], status: "live" },
+    { name: "Fraud Agent", integrations: ["Stripe Radar"] },
+    { name: "Chargeback Agent", integrations: ["Stripe"] },
+    { name: "Compliance Agent", integrations: ["Claude"] },
+    { name: "Spend Guard Agent", integrations: ["Meta Ads", "Postgres"] },
   ],
 };
 
@@ -201,6 +218,32 @@ const ROWS: { label: MessageKey; modules: Module[] }[] = [
   { label: "arch.row.mkt" as const, modules: [CREATIVE, MARKETING, COMMERCE, CUSTOMER] },
   { label: "arch.row.ops" as const, modules: [OPERATIONS, FINANCE, RISK] },
 ];
+
+/** Qué está conectado de verdad. Los secretos no se leen: solo si existen. */
+async function loadSignals(storeId: string): Promise<Signals> {
+  const store = await prisma.store.findUniqueOrThrow({
+    where: { id: storeId },
+    select: { organizationId: true, status: true },
+  });
+  const since = new Date();
+  since.setUTCHours(since.getUTCHours() - 26);
+  const [withToken, meta, cj, whatsapp, nightly] = await Promise.all([
+    prisma.store.count({ where: { id: storeId, accessTokenEncrypted: { not: null } } }),
+    prisma.metaAccount.count({ where: { storeId, ...ACTIVE_META } }),
+    prisma.supplierConnection.count({ where: { organizationId: store.organizationId, supplier: "cj" } }),
+    prisma.whatsAppChannel.count({ where: { storeId } }),
+    prisma.auditLog.count({ where: { storeId, action: "nightly.completed", createdAt: { gte: since } } }),
+  ]);
+  return {
+    shopify: store.status === "connected" && withToken > 0,
+    meta: meta > 0,
+    cj: cj > 0,
+    claude: !!process.env.ANTHROPIC_API_KEY,
+    alertWebhook: !!process.env.ALERT_WEBHOOK_URL,
+    supportChannel: whatsapp > 0 || (!!process.env.SUPPORT_INBOUND_DOMAIN && !!process.env.RESEND_WEBHOOK_SECRET),
+    nightly: nightly > 0,
+  };
+}
 
 const INTERRUPTS = [
   "arch.int1",
@@ -215,8 +258,9 @@ const INTERRUPTS = [
   "arch.int10",
 ] as const;
 
-function AgentCard({ a, t }: { a: Agent; t: T }) {
-  const s = STATUS_META[a.status];
+function AgentCard({ a, t, signals }: { a: Agent; t: T; signals: Signals }) {
+  const { status, needs } = agentStatus(a.name, signals);
+  const s = STATUS_META[status];
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-neutral-100 bg-neutral-50 p-2.5">
       <div className="flex items-center justify-between gap-2">
@@ -235,11 +279,16 @@ function AgentCard({ a, t }: { a: Agent; t: T }) {
           </span>
         ))}
       </div>
+      {needs.length > 0 && (
+        <p className="text-[10px] text-amber-700">
+          {t("arch.needs", { what: needs.map((n) => t(NEED_LABEL[n])).join(", ") })}
+        </p>
+      )}
     </div>
   );
 }
 
-function ModuleCard({ m, t }: { m: Module; t: T }) {
+function ModuleCard({ m, t, signals }: { m: Module; t: T; signals: Signals }) {
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
       <header className="flex items-center gap-2.5">
@@ -253,20 +302,37 @@ function ModuleCard({ m, t }: { m: Module; t: T }) {
       </header>
       <div className="grid grid-cols-1 gap-1.5">
         {m.agents.map((a) => (
-          <AgentCard key={a.name} a={a} t={t} />
+          <AgentCard key={a.name} a={a} t={t} signals={signals} />
         ))}
       </div>
     </section>
   );
 }
 
-export default async function ArquitecturaPage() {
+export default async function ArquitecturaPage({ searchParams }: { searchParams: Promise<{ store?: string }> }) {
+  const { store: requestedStoreId } = await searchParams;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const grants = await loadStoreAccessGrants(user.id);
+  if (grants.length === 0) redirect("/dashboard");
+  const storeId =
+    requestedStoreId && grants.some((g) => g.storeId === requestedStoreId) ? requestedStoreId : grants[0].storeId;
   const t = await getT();
-  const total = ROWS.flatMap((r) => r.modules).reduce((n, m) => n + m.agents.length, 0);
-  const live = ROWS.flatMap((r) => r.modules).reduce(
-    (n, m) => n + m.agents.filter((a) => a.status === "live").length,
-    0
-  );
+  if (!hasCapability(grants, storeId, CAPABILITIES.storeRead)) {
+    return (
+      <div className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600">
+        {t("common.noAccessStore")}
+      </div>
+    );
+  }
+
+  const signals = await loadSignals(storeId);
+  const agents = ROWS.flatMap((r) => r.modules).flatMap((m) => m.agents);
+  const total = agents.length;
+  const live = agents.filter((a) => agentStatus(a.name, signals).status === "live").length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -293,7 +359,7 @@ export default async function ArquitecturaPage() {
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {row.modules.map((m) => (
-              <ModuleCard key={m.n} m={m} t={t} />
+              <ModuleCard key={m.n} m={m} t={t} signals={signals} />
             ))}
           </div>
         </section>
