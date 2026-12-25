@@ -1,5 +1,8 @@
 # Progress
 
+2026-12-25 — Returns agent (`/dashboard/devoluciones`): refunds on the last 90 days of orders by product and variant.
+Read-only, no Claude calls, no schema change. Logic in `src/lib/returns/`.
+
 2026-12-25 — Payment fees are only estimated on orders a processor charged: cash, Zelle, Cash App and other manual
 payments carry none (`paidByHand` in `src/lib/finance/daily.ts`). No schema change.
 

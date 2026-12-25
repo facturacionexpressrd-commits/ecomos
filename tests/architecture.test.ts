@@ -24,7 +24,7 @@ describe("agentStatus", () => {
 
   it("no marca en vivo lo que no está construido, aunque todo esté conectado", () => {
     const all = Object.fromEntries(Object.keys(none).map((k) => [k, true])) as Signals;
-    expect(agentStatus("Returns Agent", all).status).toBe("missing");
+    expect(agentStatus("Trend Agent", all).status).toBe("missing");
     expect(agentStatus("Pricing Agent", all).status).toBe("partial");
     expect(agentStatus("P3 Agent", all).status).toBe("soon");
   });
