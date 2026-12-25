@@ -148,3 +148,26 @@ describe("tool input validation", () => {
     }
   });
 });
+
+describe("catálogo sin recortes silenciosos", () => {
+  const product = (titulo: string, n: number) => ({
+    titulo,
+    variantes: Array.from({ length: n }, (_, i) => ({ titulo: `V${i}`, sku: `SKU-${i}`, costo: null })),
+  });
+
+  it("entrega las 12 tallas de un producto", async () => {
+    const { fitVariants } = await import("@/lib/agents/tools");
+    const { products, omitted } = fitVariants([product("Crewneck", 12), product("Tee", 5)]);
+    expect(products.map((p) => p.variantes.length)).toEqual([12, 5]);
+    expect(omitted).toBe(0);
+  });
+
+  it("si no caben, lo dice y no pasa del presupuesto", async () => {
+    const { fitVariants } = await import("@/lib/agents/tools");
+    const { products, omitted } = fitVariants([product("A", 80), product("B", 80)], 2000);
+    const shown = products.reduce((total, p) => total + p.variantes.length, 0);
+    expect(shown + omitted).toBe(160);
+    expect(products[0].variantesNoMostradas).toBeGreaterThan(0);
+    expect(JSON.stringify(products).length).toBeLessThan(2100);
+  });
+});
