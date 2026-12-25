@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildDailyMetric } from "../src/lib/finance/daily";
+import { buildDailyMetric, paidByHand } from "../src/lib/finance/daily";
 
 const base = { feePercent: 2.9, feeFixed: 0.3 };
 
@@ -93,5 +93,31 @@ describe("buildDailyMetric", () => {
     expect(m.cogs).toBe(0);
     expect(m.unknownCostLineItems).toBe(0);
     expect(m.unknownCostUnits).toBe(0);
+  });
+});
+
+describe("payment fees by gateway", () => {
+  const tx = (gateway: string | null, kind = "SALE", status = "SUCCESS") => ({ kind, status, gateway });
+
+  it("charges no fee on orders paid by hand", () => {
+    const m = buildDailyMetric({
+      ...base,
+      orders: [
+        { totalPrice: 50, refunded: 0, noFee: true },
+        { totalPrice: 100, refunded: 0 },
+      ],
+      lines: [],
+    });
+    expect(m.grossRevenue).toBe(150);
+    expect(m.fees).toBe(3.2); // only the $100 order: 2.90 + 0.30
+  });
+
+  it("recognises cash and Zelle, but not Shopify Payments, split payments or missing data", () => {
+    expect(paidByHand([tx("Cash")])).toBe(true);
+    expect(paidByHand([tx("Zelle")])).toBe(true);
+    expect(paidByHand([tx("shopify_payments", "AUTHORIZATION"), tx("shopify_payments", "CAPTURE")])).toBe(false);
+    expect(paidByHand([tx("Cash"), tx("shopify_payments")])).toBe(false);
+    expect(paidByHand([tx("Cash", "SALE", "FAILURE")])).toBe(false);
+    expect(paidByHand([])).toBe(false);
   });
 });

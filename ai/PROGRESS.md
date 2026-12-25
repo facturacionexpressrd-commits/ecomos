@@ -1,5 +1,8 @@
 # Progress
 
+2026-12-25 — Payment fees are only estimated on orders a processor charged: cash, Zelle, Cash App and other manual
+payments carry none (`paidByHand` in `src/lib/finance/daily.ts`). No schema change.
+
 2026-12-25 — Architecture page labels now come from the store's real connections (`src/lib/architecture.ts`), no
 longer fixed text: live / connect (with what is missing) / partial / not built / soon. No schema change.
 
