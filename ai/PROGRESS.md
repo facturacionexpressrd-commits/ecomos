@@ -1,5 +1,8 @@
 # Progress
 
+2026-12-25 — Architecture page labels now come from the store's real connections (`src/lib/architecture.ts`), no
+longer fixed text: live / connect (with what is missing) / partial / not built / soon. No schema change.
+
 2026-12-25 — `listar_productos` no longer stops at 10 variants per product: it returns all that fit the tool-result
 limit, the real matching totals, and says when the list is partial. No schema or permission change.
 
