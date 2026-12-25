@@ -53,7 +53,7 @@ export const AGENT_RULES = {
   "Order Agent": ["shopify"],
   "Fulfillment Agent": ["shopify", "cj"],
   "Tracking Agent": ["cj"], // el número de rastreo llega con la sincronización de CJ
-  "Returns Agent": "missing",
+  "Returns Agent": ["shopify"],
   "Finance Agent": ["shopify"],
   "Cash Flow Agent": "soon",
   "Kreipt Agent": "soon",

@@ -182,7 +182,7 @@ const OPERATIONS: Module = {
     { name: "Order Agent", integrations: ["Shopify", "Stripe"] },
     { name: "Fulfillment Agent", integrations: ["CJ", "Shopify"] },
     { name: "Tracking Agent", integrations: ["17track", "Shopify"] },
-    { name: "Returns Agent", integrations: ["Shopify", "Claude"] },
+    { name: "Returns Agent", integrations: ["Shopify", "Postgres"] },
   ],
 };
 
