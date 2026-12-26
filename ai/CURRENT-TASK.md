@@ -41,6 +41,7 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
 
 ## Update 2026-12-26 (audit fixes)
 - Done: one profit source, Order Hub, nightly failure reporting, security patches, analysis checks, creative ideas fix.
+- Pending release: apply `20261226000000_purchasing`, then merge `feat/compras`. `feat/contacto` needs no migration.
 - Open (owner): Shopify rejected an app client secret on 2026-12-25 (fix in Vercel); connect Meta; Resend domain; costs for
   13 variants; import reviews. 4 high npm alerts need Prisma 8.
 

@@ -33,10 +33,10 @@ export default function TopBar({
 
   return (
     <div className="flex items-center justify-between gap-3 border-b border-neutral-200 pb-4 dark:border-neutral-800">
-      <div className="w-full max-w-72">
+      <div className="min-w-0 max-w-72 flex-1">
         <StoreSwitcher stores={stores} />
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <LanguageSwitcher />
         <NightModeToggle current={theme} />
         <span

@@ -30,6 +30,11 @@ describe("brainModules", () => {
     expect(brainModules(empty)).toHaveLength(12);
   });
 
+  it("Suministro vive con proveedores propios, sin CJ", () => {
+    expect(byLabel({ ...empty, vendors: 2 }).get("Suministro")).toMatchObject({ state: "live", href: "/dashboard/compras" });
+    expect(byLabel({ ...empty, cjConnected: true }).get("Suministro")?.state).toBe("live");
+  });
+
   it("Estudio Creativo exige la clave de IA antes que las ideas", () => {
     const m = byLabel({ ...empty, ideas30d: 5 }).get("Estudio Creativo")!;
     expect(m.state).toBe("setup");

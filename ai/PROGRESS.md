@@ -182,6 +182,13 @@ SHOPIFY_ALT9_* (each with _API_KEY, _API_SECRET, _SHOPS); tests in `tests/shopif
 by another store; 30 Deep Society (0c57uv-pt.myshopify.com) uses SHOPIFY_ALT2_* with the "EcomOS" app in the
 30 Deep Society Dev Dashboard org (app URL ecomos-omega, redirect /api/shopify/callback, legacy install flow).
 
+2026-12-26 (b) — Purchasing & shipping without CJ: `/dashboard/compras`, `src/lib/purchasing/`, `/api/purchasing/*`. New tables
+`Vendor`, `PurchaseOrder`, `PurchaseOrderItem`, `OrderDispatch` (migration `20261226000000_purchasing`, additive, RLS on with no
+policies). Apply it BEFORE deploying: Brain, Operations, the support order lookup and `/dashboard/compras` read these tables.
+Shipping state = Shopify `displayFulfillmentStatus`/`cancelledAt` (now synced into `Order.raw`) + `OrderDispatch` + CJ. EcomOS
+never writes Shopify stock or fulfilment. Variant cost only changes on arrival when the user ticks it. Note: replaying
+`prisma/migrations` on an empty DB does not rebuild the full schema (some tables, e.g. CreativeIdea, were created outside it).
+
 2026-12-26 — Audit fixes (PRs #53–#56 + this one). Every screen that shows profit reads `loadPeriodMetrics` (orders +
 current costs); `DailyFinancialMetric` is only for anomaly alerts, the Meta rollup and the Brain's day count. Order Hub uses
 `order.name`, RD time and `orderProfit` (null = cost missing). Nightly status lives in `src/lib/jobs/nightly-status.ts`

@@ -209,6 +209,14 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: who,
       };
     }
+    case "purchase.created":
+      return { agent: "Supplier Finder", module: "Operaciones", text: t("act.buyCreated", { number: num(m, "number") ?? "?", count: num(m, "units") ?? "?" }), status: who };
+    case "purchase.received":
+      return { agent: "Fulfillment Agent", module: "Operaciones", text: t("act.buyReceived", { number: num(m, "number") ?? "?", count: num(m, "units") ?? "?" }), status: who };
+    case "purchase.cancelled":
+      return { agent: "Supplier Finder", module: "Operaciones", text: t("act.buyCancelled", { number: num(m, "number") ?? "?" }), status: who };
+    case "order.dispatched":
+      return { agent: "Fulfillment Agent", module: "Operaciones", text: t("act.dispatched", { count: num(m, "count") ?? "?" }), status: who };
     case "supplier_link_created":
       return { agent: "Supplier Finder", module: "Operaciones", text: t("act.cjLink"), status: who };
     case "variant_cost_updated": {

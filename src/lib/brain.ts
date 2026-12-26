@@ -10,6 +10,8 @@ export type BrainInput = {
   shopifyConnected: boolean;
   metaConnected: boolean;
   cjConnected: boolean;
+  /** Proveedores propios activos (Compras y envíos). */
+  vendors?: number;
   aiConfigured: boolean;
   products: number;
   orders7d: number;
@@ -54,9 +56,9 @@ export function brainModules(i: BrainInput, t: T = makeT("es")): BrainModule[] {
     {
       label: "Suministro",
       agents: 5,
-      state: i.cjConnected ? "live" : "setup",
-      reason: i.cjConnected ? t("brain.cjOn") : t("brain.cjOff"),
-      href: "/dashboard/integrations",
+      state: i.cjConnected || (i.vendors ?? 0) > 0 ? "live" : "setup",
+      reason: i.vendors ? t(i.vendors === 1 ? "brain.vendorOne" : "brain.vendorMany", { count: i.vendors }) : i.cjConnected ? t("brain.cjOn") : t("brain.addVendor"),
+      href: "/dashboard/compras",
     },
     {
       label: "Estudio Creativo",
