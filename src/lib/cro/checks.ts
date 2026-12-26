@@ -15,7 +15,12 @@ export type CroProductInput = {
   raw: unknown;
   variants: { price: number | null; cost: number | null; available: number | null; compareAtPrice: number | null }[];
   unitsSold30d: number;
+  /** Ventas reales de 30 días, línea por línea, ya con descuentos. */
+  sales30d?: SoldLine[];
 };
+
+/** listPrice y cost son los actuales de la variante; null si no se conocen. */
+export type SoldLine = { quantity: number; netAmount: number; listPrice: number | null; cost: number | null };
 
 export type CroProductResult = { id: string; title: string; score: number; findings: CroFinding[]; synced: boolean };
 
@@ -30,6 +35,23 @@ export function plainText(html: string): string {
     .replace(/&[a-z]+;/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** Con menos unidades, un solo descuento parece una tendencia. */
+const MIN_UNITS_FOR_PRICE = 3;
+
+/** A qué precio se vende de verdad, frente al de lista y al costo. Solo cuenta lo que se conoce. */
+export function realPrice(lines: SoldLine[]) {
+  const sold = lines.filter((l) => l.quantity > 0);
+  const priced = sold.filter((l) => l.listPrice !== null && l.listPrice > 0);
+  const list = priced.reduce((s, l) => s + l.listPrice! * l.quantity, 0);
+  const net = priced.reduce((s, l) => s + l.netAmount, 0);
+  const units = priced.reduce((s, l) => s + l.quantity, 0);
+  return {
+    /** % por debajo del precio de lista; null con muy pocas ventas. */
+    discountPct: units >= MIN_UNITS_FOR_PRICE && list > 0 ? Math.round((1 - net / list) * 100) : null,
+    unitsBelowCost: sold.filter((l) => l.cost !== null && l.netAmount / l.quantity < l.cost).reduce((s, l) => s + l.quantity, 0),
+  };
 }
 
 const WEIGHT: Record<CroSeverity, number> = { alta: 25, media: 12, baja: 5 };
@@ -72,6 +94,10 @@ export function checkProduct(p: CroProductInput, t: T = makeT("es")): CroProduct
   if (p.variants.some((v) => v.compareAtPrice !== null && v.price !== null && v.compareAtPrice <= v.price)) {
     add("bad_compare_at", "baja", t("cro.compareAt"), t("cro.compareAtFix"));
   }
+
+  const real = realPrice(p.sales30d ?? []);
+  if (real.unitsBelowCost > 0) add("sold_below_cost", "alta", t("cro.belowCost", { count: real.unitsBelowCost }), t("cro.belowCostFix"));
+  if (real.discountPct !== null && real.discountPct >= 25) add("deep_discount", "media", t("cro.deepDiscount", { pct: real.discountPct }), t("cro.deepDiscountFix"));
 
   if (active && p.unitsSold30d === 0) add("no_sales_30d", "media", t("cro.noSales"), t("cro.noSalesFix"));
 

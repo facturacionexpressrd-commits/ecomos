@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
+import { productDescription } from "@/lib/shopify/description";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { aiQuotaExceeded } from "@/lib/limits";
 import { ClaudeAIProvider } from "@/lib/ai/providers/claude";
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     const aiProvider = new ClaudeAIProvider(apiKey);
     const generated = await aiProvider.generateProductCopy({
       productTitle: product.title,
-      productDescription: (product.raw as { description?: string })?.description,
+      productDescription: productDescription(product.raw) || undefined,
       targetAudience,
       toneOfVoice,
     });

@@ -73,3 +73,16 @@ export function checkUx(products: StoreProduct[]): UxResult[] {
     return codes.length ? [{ id: p.id, title: p.title, codes }] : [];
   });
 }
+
+/**
+ * Un aviso que sale en TODOS los productos revisados es un arreglo de la tienda (una plantilla, una
+ * política), no doce tareas: se separa para mostrarlo una sola vez.
+ */
+export function splitStorewide<R extends { codes: string[] }>(results: R[], checked: number): { storewide: R["codes"]; items: R[] } {
+  if (checked < 3) return { storewide: [], items: results };
+  const counts = new Map<string, number>();
+  for (const c of results.flatMap((r) => r.codes)) counts.set(c, (counts.get(c) ?? 0) + 1);
+  const storewide = Array.from(counts).filter(([, n]) => n === checked).map(([c]) => c);
+  const items = results.map((r) => ({ ...r, codes: r.codes.filter((c) => !storewide.includes(c)) })).filter((r) => r.codes.length > 0);
+  return { storewide, items };
+}

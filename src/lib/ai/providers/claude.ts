@@ -130,7 +130,7 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   }
 
-  protected async callClaude(prompt: string): Promise<string> {
+  protected async callClaude(prompt: string, maxTokens = 1024): Promise<string> {
     const response = await fetch(`${this.baseUrl}/messages`, {
       method: "POST",
       headers: {
@@ -140,7 +140,7 @@ Return ONLY valid JSON, no markdown formatting.`;
       },
       body: JSON.stringify({
         model: this.model,
-        max_tokens: 1024,
+        max_tokens: maxTokens,
         messages: [
           {
             role: "user",

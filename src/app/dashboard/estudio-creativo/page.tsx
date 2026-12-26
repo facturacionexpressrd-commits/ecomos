@@ -57,7 +57,7 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
   const since = new Date();
   since.setUTCDate(since.getUTCDate() - WINDOW_DAYS);
 
-  const [products, ideas, approvals] = await Promise.all([
+  const [products, ideas, approvals, reviewCount] = await Promise.all([
     prisma.product.findMany({
       where: { storeId },
       orderBy: { title: "asc" },
@@ -87,6 +87,7 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
       take: 200,
       select: { id: true, title: true, description: true, priority: true, actionType: true, status: true, data: true },
     }),
+    prisma.customerReview.count({ where: { storeId, productId: { not: null } } }),
   ]);
 
   const statusByIdea = new Map<string, IdeaStatus>();
@@ -143,7 +144,12 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
       <CreativeGenerator storeId={storeId} products={products} canGenerate={canGenerate} />
 
       <p className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-[11px] text-neutral-500">
-        {t("studio.note")}
+        {reviewCount > 0 ? t("studio.noteReviews", { count: reviewCount }) : t("studio.note")}{" "}
+        {reviewCount === 0 && (
+          <Link href={`/dashboard/voz-del-cliente?store=${storeId}`} className="underline">
+            {t("studio.importReviews")}
+          </Link>
+        )}
       </p>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">

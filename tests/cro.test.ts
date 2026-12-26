@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkProduct, plainText, rankProducts, type CroProductInput } from "@/lib/cro/checks";
+import { checkProduct, plainText, rankProducts, realPrice, type CroProductInput } from "@/lib/cro/checks";
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `palabra${i}`).join(" ");
 const base: CroProductInput = {
@@ -30,6 +30,15 @@ describe("checkProduct", () => {
     expect(codes({ ...base, variants: [{ price: 30, cost: 25, available: 3, compareAtPrice: 20 }] })).toEqual(expect.arrayContaining(["thin_margin", "bad_compare_at"]));
     expect(codes({ ...base, unitsSold30d: 0 })).toContain("no_sales_30d");
     expect(codes({ ...base, status: "DRAFT", unitsSold30d: 0 })).not.toContain("no_sales_30d");
+  });
+  it("precio real: descuento fuerte y ventas bajo costo", () => {
+    const line = (netAmount: number, quantity = 1) => ({ quantity, netAmount, listPrice: 60, cost: 18 });
+    expect(realPrice([line(100, 2), line(10)])).toEqual({ discountPct: 39, unitsBelowCost: 1 });
+    expect(codes({ ...base, sales30d: [line(100, 2), line(10)] })).toEqual(expect.arrayContaining(["sold_below_cost", "deep_discount"]));
+    expect(codes({ ...base, sales30d: [line(60, 1), line(110, 2)] })).toEqual([]);
+  });
+  it("con pocas ventas o sin costo no opina del precio", () => {
+    expect(realPrice([{ quantity: 1, netAmount: 5, listPrice: 60, cost: null }])).toEqual({ discountPct: null, unitsBelowCost: 0 });
   });
   it("ordena peor puntaje primero y, empatados, el más vendido", () => {
     const a = { ...checkProduct(base), unitsSold30d: 4 };

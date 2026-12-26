@@ -27,17 +27,25 @@ export async function loadCroResults(storeId: string, now: Date = new Date(), t:
         variants: { select: { id: true, price: true, cost: true, raw: true, inventoryLevels: { select: { available: true } } } },
       },
     }),
-    prisma.orderLineItem.groupBy({
-      by: ["variantId"],
+    prisma.orderLineItem.findMany({
       where: { storeId, variantId: { not: null }, order: { placedAt: { gte: since } } },
-      _sum: { quantity: true },
+      select: { variantId: true, quantity: true, netAmount: true },
     }),
   ]);
-  const soldByVariant = new Map(sold.map((s) => [s.variantId, s._sum.quantity ?? 0]));
+  const soldByVariant = new Map<string, typeof sold>();
+  for (const s of sold) soldByVariant.set(s.variantId!, [...(soldByVariant.get(s.variantId!) ?? []), s]);
 
   return rankProducts(
     products.map((p) => {
-      const unitsSold30d = p.variants.reduce((s, v) => s + (soldByVariant.get(v.id) ?? 0), 0);
+      const sales30d = p.variants.flatMap((v) =>
+        (soldByVariant.get(v.id) ?? []).map((l) => ({
+          quantity: l.quantity,
+          netAmount: l.netAmount.toNumber(),
+          listPrice: toNum(v.price),
+          cost: toNum(v.cost),
+        }))
+      );
+      const unitsSold30d = sales30d.reduce((s, l) => s + l.quantity, 0);
       return {
         ...checkProduct({
           id: p.id,
@@ -45,6 +53,7 @@ export async function loadCroResults(storeId: string, now: Date = new Date(), t:
           status: p.status,
           raw: p.raw,
           unitsSold30d,
+          sales30d,
           variants: p.variants.map((v) => ({
             price: toNum(v.price),
             cost: toNum(v.cost),

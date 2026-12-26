@@ -7,56 +7,9 @@ export class ClaudeCreativeProvider
 {
   name = "claude-creative";
 
-  async generateConcepts(input: {
-    productTitle: string;
-    productDescription?: string;
-    productCategory?: string;
-    targetAudience?: string;
-  }): Promise<CreativeIdea[]> {
-    const prompt = this.buildCreativeConceptPrompt(input);
-    const response = await this.callClaude(prompt);
-    return this.parseCreativeConceptResponse(response);
-  }
-
-  private buildCreativeConceptPrompt(input: {
-    productTitle: string;
-    productDescription?: string;
-    productCategory?: string;
-    targetAudience?: string;
-  }): string {
-    const category = input.productCategory || "product";
-    const audience = input.targetAudience || "general audience";
-    const description = input.productDescription || "";
-
-    return `Generate 3 creative concepts for marketing "${input.productTitle}".
-
-Category: ${category}
-Target Audience: ${audience}
-Description: ${description || "Not provided"}
-
-For each concept, provide:
-1. An attention-grabbing headline with a hook
-2. Emotional appeals that resonate with the audience
-3. Visual concept ideas (image and video themes)
-
-Return a JSON array with exactly 3 concepts:
-[
-  {
-    "headline": {
-      "text": "Main headline (max 10 words)",
-      "hook": "The emotional or curiosity hook",
-      "cta": "Call to action style (e.g., 'urgency', 'curiosity', 'benefit')"
-    },
-    "concepts": {
-      "image": "Visual concept for image (e.g., 'minimalist product shot on white background')",
-      "video": "Visual concept for video (e.g., 'lifestyle unboxing with person enjoying product')"
-    },
-    "targetAudience": "Specific audience segment this resonates with",
-    "emotionalApeals": ["appeal1", "appeal2", "appeal3"]
-  }
-]
-
-Return ONLY the JSON array, no markdown or extra text.`;
+  async generateConcepts(prompt: string): Promise<CreativeIdea[]> {
+    // Tres conceptos completos no caben en los 1024 tokens por defecto: el JSON llegaba cortado.
+    return this.parseCreativeConceptResponse(await this.callClaude(prompt, 2500));
   }
 
   private parseCreativeConceptResponse(response: string): CreativeIdea[] {
