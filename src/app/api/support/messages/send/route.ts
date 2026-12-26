@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendEmail, emailLayout } from "@/lib/email";
 import { authorizeTicket } from "@/lib/support/access";
+import { publicStoreName } from "@/lib/support/contact";
 import { inboundAddress } from "@/lib/support/classify";
 import { decryptSecret } from "@/lib/crypto";
 import { sendWhatsAppText, withinWindow } from "@/lib/support/whatsapp";
@@ -39,22 +40,27 @@ export async function POST(req: NextRequest) {
     wa = { phoneNumberId: channel.phoneNumberId, token: decryptSecret(channel.accessTokenEncrypted) };
   }
 
-  if (ticket.channel === "email" && !ticket.customerEmail) return NextResponse.json({ error: "El ticket no tiene correo" }, { status: 409 });
+  // El formulario web se responde por correo, igual que un email.
+  const byEmail = ticket.channel === "email" || ticket.channel === "web";
+  if (byEmail && !ticket.customerEmail) return NextResponse.json({ error: "El ticket no tiene correo" }, { status: 409 });
 
   // Reclamar el borrador antes de enviar: dos clics a la vez no mandan dos correos.
   const claimed = await prisma.supportMessage.updateMany({ where: { id: message.id, status: "draft" }, data: { status: "sending" } });
   if (claimed.count === 0) return NextResponse.json({ error: "Este borrador ya no está pendiente" }, { status: 409 });
 
   let sent = true;
-  let failReason = "No se pudo enviar el correo. Revisa la configuración de Resend.";
+  let failReason = "No se pudo enviar el correo: falta verificar un dominio en Resend. Usa “Responder desde mi correo”.";
   if (wa && ticket.customerPhone) {
     const r = await sendWhatsAppText(wa.phoneNumberId, wa.token, ticket.customerPhone, text);
     sent = r.ok;
     if (!r.ok) failReason = `WhatsApp rechazó el envío: ${r.error}`;
-  } else if (ticket.channel === "email") {
+  } else if (byEmail) {
     const domain = process.env.SUPPORT_INBOUND_DOMAIN;
     const subject = /^re:/i.test(ticket.subject) ? ticket.subject : `Re: ${ticket.subject}`;
-    const html = emailLayout(`<div style="white-space:pre-wrap;font-size:15px;line-height:1.5;color:#1a1a1a">${escapeHtml(text)}</div>`);
+    const html = emailLayout(`<div style="white-space:pre-wrap;font-size:15px;line-height:1.5;color:#1a1a1a">${escapeHtml(text)}</div>`, {
+      brand: publicStoreName(ticket.store.name) ?? "",
+      footer: "Recibes este correo porque nos escribiste. / You are receiving this because you contacted us.",
+    });
     const result = await sendEmail({
       to: ticket.customerEmail!,
       subject,
