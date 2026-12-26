@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { getT } from "@/lib/i18n/server";
 import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
-import { checkSeo, checkUx, unsyncedCount } from "@/lib/storefront/checks";
+import { checkSeo, checkUx, splitStorewide, unsyncedCount } from "@/lib/storefront/checks";
 
 // SEO Agent y UX Agent: qué corregir en la ficha de cada producto activo. Solo lee.
 
@@ -35,22 +35,24 @@ export default async function StorefrontPage({ searchParams }: { searchParams: P
     select: { id: true, title: true, status: true, raw: true, variants: { select: { title: true } } },
   });
   const products = rows.map((p) => ({ ...p, variantTitles: p.variants.map((v) => v.title) }));
-  const seo = checkSeo(products);
-  const ux = checkUx(products);
   const unsynced = unsyncedCount(products);
   const checked = products.filter((p) => (p.status ?? "").toUpperCase() === "ACTIVE").length - unsynced;
+  const seo = splitStorewide(checkSeo(products), checked);
+  const ux = splitStorewide(checkUx(products), checked);
   const q = `?store=${storeId}`;
 
   const sections = [
     {
       key: "seo",
       title: t("seo.seoTitle"),
-      items: seo.map((r) => ({ ...r, notes: r.codes.map((c) => t(`seo.rule.${c}`)), suggestion: r.suggestedDescription })),
+      storewide: seo.storewide.map((c) => t(`seo.rule.${c}`)),
+      items: seo.items.map((r) => ({ ...r, notes: r.codes.map((c) => t(`seo.rule.${c}`)), suggestion: r.suggestedDescription })),
     },
     {
       key: "ux",
       title: t("seo.uxTitle"),
-      items: ux.map((r) => ({ ...r, notes: r.codes.map((c) => t(`seo.rule.${c}`)), suggestion: null })),
+      storewide: ux.storewide.map((c) => t(`seo.rule.${c}`)),
+      items: ux.items.map((r) => ({ ...r, notes: r.codes.map((c) => t(`seo.rule.${c}`)), suggestion: null })),
     },
   ];
 
@@ -66,10 +68,18 @@ export default async function StorefrontPage({ searchParams }: { searchParams: P
         <section key={s.key} className="rounded-2xl border border-neutral-200 bg-white">
           <header className="border-b border-neutral-100 px-5 py-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-              {s.title} · {s.items.length}
+              {s.title} · {s.items.length + s.storewide.length}
             </p>
           </header>
-          {s.items.length === 0 ? (
+          {s.storewide.length > 0 && (
+            <div className="border-b border-neutral-100 bg-amber-50 px-5 py-3 text-xs text-amber-800">
+              <p className="font-semibold">{t("seo.storewide", { count: checked })}</p>
+              {s.storewide.map((n) => (
+                <p key={n}>{n}</p>
+              ))}
+            </div>
+          )}
+          {s.items.length === 0 && s.storewide.length > 0 ? null : s.items.length === 0 ? (
             <EmptyState title={t(checked > 0 ? "seo.clean" : "seo.nothingChecked")}>{t("seo.cleanBody")}</EmptyState>
           ) : (
             <ul className="divide-y divide-neutral-100">

@@ -62,10 +62,6 @@ export interface VideoGenerationProvider {
 
 export interface CreativeConceptProvider {
   name: string;
-  generateConcepts(input: {
-    productTitle: string;
-    productDescription?: string;
-    productCategory?: string;
-    targetAudience?: string;
-  }): Promise<CreativeIdea[]>;
+  /** Recibe el prompt ya armado (src/lib/ai/creative-brief.ts). */
+  generateConcepts(prompt: string): Promise<CreativeIdea[]>;
 }

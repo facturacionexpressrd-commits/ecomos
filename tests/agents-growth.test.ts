@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forecastDemand } from "@/lib/demand/forecast";
+import { forecastDemand, variantsRunningOut } from "@/lib/demand/forecast";
 import { segmentCustomers } from "@/lib/retention/segments";
 import { flagQuality } from "@/lib/suppliers/quality";
 import { negotiationDraft, negotiationTargets } from "@/lib/suppliers/negotiation";
@@ -15,6 +15,23 @@ describe("forecastDemand", () => {
     expect(rows.map((r) => r.id)).toEqual(["b", "a"]);
     expect(rows[0]).toMatchObject({ daysLeft: 10, restock: true, changePct: null });
     expect(rows[1]).toMatchObject({ daysLeft: 100, changePct: 200 });
+  });
+});
+
+describe("variantsRunningOut", () => {
+  it("encuentra la talla que se acaba y no opina sin datos", () => {
+    expect(
+      variantsRunningOut([
+        { title: "M", stock: 2, units30: 10 },
+        { title: "L", stock: -1, units30: 3 },
+        { title: "S", stock: 50, units30: 3 },
+        { title: "XL", stock: null, units30: 9 },
+        { title: "2XL", stock: 0, units30: 0 },
+      ])
+    ).toEqual([
+      { title: "L", daysLeft: 0 },
+      { title: "M", daysLeft: 6 },
+    ]);
   });
 });
 

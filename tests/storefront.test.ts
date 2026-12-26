@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSeo, checkUx, metaFromDescription, unsyncedCount, type StoreProduct } from "@/lib/storefront/checks";
+import { checkSeo, checkUx, metaFromDescription, splitStorewide, unsyncedCount, type StoreProduct } from "@/lib/storefront/checks";
 
 const product = (raw: Record<string, unknown>, extra: Partial<StoreProduct> = {}): StoreProduct => ({
   id: "p1",
@@ -41,6 +41,16 @@ describe("checkUx", () => {
   it("no marca una ficha completa", () => {
     const html = "<p>Chest measurements in the size chart.</p><p>Free exchanges.</p>";
     expect(checkUx([product({ descriptionHtml: html }, { variantTitles: ["XL"] })])).toEqual([]);
+  });
+});
+
+describe("splitStorewide", () => {
+  const rows = [{ codes: ["a", "b"] }, { codes: ["a"] }, { codes: ["a"] }];
+  it("separa lo que pasa en todos los productos", () => {
+    expect(splitStorewide(rows, 3)).toEqual({ storewide: ["a"], items: [{ codes: ["b"] }] });
+  });
+  it("si un producto está bien, no es de toda la tienda", () => {
+    expect(splitStorewide(rows, 4)).toEqual({ storewide: [], items: rows });
   });
 });
 

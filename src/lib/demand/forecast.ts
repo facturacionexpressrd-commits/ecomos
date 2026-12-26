@@ -18,3 +18,20 @@ export function forecastDemand(products: DemandProduct[]): DemandRow[] {
     })
     .sort((a, b) => Number(b.restock) - Number(a.restock) || b.units30 - a.units30);
 }
+
+export type VariantDemand = { title: string; stock: number | null; units30: number };
+export type VariantAlert = { title: string; daysLeft: number };
+
+/**
+ * Tallas o colores que se venden y se acaban pronto. El total del producto puede verse sano y la M
+ * estar agotada. 0 = ya no queda. Sin inventario en Shopify (null) o sin ventas, no se opina.
+ */
+export function variantsRunningOut(variants: VariantDemand[]): VariantAlert[] {
+  return variants
+    .flatMap((v) => {
+      if (v.stock === null || v.units30 <= 0) return [];
+      const daysLeft = Math.floor(Math.max(0, v.stock) / (v.units30 / 30));
+      return daysLeft < RESTOCK_DAYS ? [{ title: v.title, daysLeft }] : [];
+    })
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+}

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { getT } from "@/lib/i18n/server";
 import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
-import { forecastDemand } from "@/lib/demand/forecast";
+import { forecastDemand, variantsRunningOut } from "@/lib/demand/forecast";
 
 // Demand Agent: qué se está vendiendo y qué se va a agotar.
 const card = "rounded-2xl border border-neutral-200 bg-white";
@@ -36,7 +36,7 @@ export default async function DemandPage({ searchParams }: { searchParams: Promi
     prisma.product.findMany({
       where: { storeId, NOT: { status: "ARCHIVED" } },
       take: 300,
-      select: { id: true, title: true, variants: { select: { id: true, inventoryLevels: { select: { available: true } } } } },
+      select: { id: true, title: true, variants: { select: { id: true, title: true, inventoryLevels: { select: { available: true } } } } },
     }),
     prisma.orderLineItem.findMany({
       where: { storeId, variantId: { not: null }, order: { placedAt: { gte: d60 } } },
@@ -57,6 +57,21 @@ export default async function DemandPage({ searchParams }: { searchParams: Promi
         unitsPrev30: own.filter((l) => l.order.placedAt < d30).reduce((s, l) => s + l.quantity, 0),
       };
     }),
+  );
+
+  const alerts = new Map(
+    products.map((p) => [
+      p.id,
+      p.variants.length < 2
+        ? []
+        : variantsRunningOut(
+            p.variants.map((v) => ({
+              title: v.title ?? "—",
+              stock: v.inventoryLevels.length ? v.inventoryLevels.reduce((s, l) => s + l.available, 0) : null,
+              units30: lines.filter((l) => l.variantId === v.id && l.order.placedAt >= d30).reduce((s, l) => s + l.quantity, 0),
+            }))
+          ),
+    ])
   );
 
   return (
@@ -80,6 +95,15 @@ export default async function DemandPage({ searchParams }: { searchParams: Promi
                 <span className={`rounded-full px-2 py-0.5 text-[11px] ${r.restock ? "bg-red-50 font-semibold text-red-700" : "bg-neutral-100 text-neutral-600"}`}>
                   {r.daysLeft === null ? t("demand.noEstimate") : t("demand.daysLeft", { count: r.daysLeft })}
                 </span>
+                {(alerts.get(r.id) ?? []).length > 0 && (
+                  <p className="w-full text-xs text-amber-700">
+                    {t("demand.sizes")}{" "}
+                    {alerts
+                      .get(r.id)!
+                      .map((a) => `${a.title} (${a.daysLeft === 0 ? t("demand.out") : t("demand.days", { count: a.daysLeft })})`)
+                      .join(" · ")}
+                  </p>
+                )}
               </li>
             ))}
           </ul>

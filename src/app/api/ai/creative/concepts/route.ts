@@ -1,10 +1,17 @@
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
+import { productDescription } from "@/lib/shopify/description";
+import { backedIdeas, buildCreativePrompt, type CreativeBrief } from "@/lib/ai/creative-brief";
+import type { VoiceInsightData } from "@/lib/voice/analyze";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { REPLY_LANGUAGE } from "@/lib/i18n";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { aiQuotaExceeded } from "@/lib/limits";
 import { ClaudeCreativeProvider } from "@/lib/ai/providers/claude-creative";
 import { NextRequest, NextResponse } from "next/server";
 import { reportError } from "@/lib/alerts";
+
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
@@ -33,9 +40,18 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const product = await prisma.product.findFirst({
-      where: { storeId, id: productId },
-    });
+    const [product, insight] = await Promise.all([
+      prisma.product.findFirst({
+        where: { storeId, id: productId },
+        select: {
+          title: true,
+          raw: true,
+          variants: { take: 30, select: { price: true } },
+          reviews: { where: { storeId }, orderBy: { createdAt: "desc" }, take: 20, select: { rating: true, body: true } },
+        },
+      }),
+      prisma.voiceInsight.findFirst({ where: { storeId }, orderBy: { createdAt: "desc" }, select: { data: true } }),
+    ]);
 
     if (!product) {
       return NextResponse.json(
@@ -53,11 +69,20 @@ export async function POST(req: NextRequest) {
     }
 
     const provider = new ClaudeCreativeProvider(apiKey);
-    const concepts = await provider.generateConcepts({
-      productTitle: product.title,
-      productDescription: (product.raw as { description?: string })?.description,
-      targetAudience,
-    });
+    const voice = insight?.data as Partial<VoiceInsightData> | undefined;
+    const prices = product.variants.flatMap((v) => (v.price ? [v.price.toNumber()] : []));
+    const [min, max] = [Math.min(...prices), Math.max(...prices)];
+    const brief: CreativeBrief = {
+      title: product.title,
+      description: productDescription(product.raw),
+      price: prices.length ? (min === max ? String(min) : `${min} - ${max}`) : null,
+      audience: typeof targetAudience === "string" && targetAudience.trim() ? targetAudience.trim().slice(0, 300) : null,
+      reviews: product.reviews,
+      praise: (voice?.praise ?? []).map((x) => x.theme),
+      complaints: (voice?.complaints ?? []).map((x) => x.theme),
+    };
+    const concepts = backedIdeas(await provider.generateConcepts(buildCreativePrompt(brief, REPLY_LANGUAGE[await getLocale()])), brief);
+    if (concepts.length === 0) return NextResponse.json({ error: (await getT())("gen.rejected") }, { status: 502 });
 
     // Save creative ideas and assets
     const savedIdeas = await Promise.all(
