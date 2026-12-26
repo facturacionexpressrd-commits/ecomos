@@ -64,6 +64,8 @@ const ORDERS_QUERY = /* GraphQL */ `
         name
         createdAt
         displayFinancialStatus
+        displayFulfillmentStatus
+        cancelledAt
         currentTotalPriceSet { shopMoney { amount currencyCode } }
         customer { id }
         lineItems(first: 100) {
@@ -157,6 +159,9 @@ type OrdersResponse = {
       name: string;
       createdAt: string;
       displayFinancialStatus: string | null;
+      /** Para saber qué falta enviar (src/lib/purchasing/shipping.ts); viven en Order.raw. */
+      displayFulfillmentStatus?: string | null;
+      cancelledAt?: string | null;
       currentTotalPriceSet: { shopMoney: { amount: string; currencyCode: string } };
       customer: { id: string } | null;
       lineItems: {

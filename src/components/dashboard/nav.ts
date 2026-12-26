@@ -31,6 +31,7 @@ import {
   Repeat,
   BadgeCheck,
   Undo2,
+  Truck,
   Target,
   type LucideIcon,
 } from "lucide-react";
@@ -66,6 +67,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard/operations", labelKey: "nav.operations", icon: Clock, tone: "violet" },
   { href: "/dashboard/soporte", labelKey: "nav.support", icon: Inbox, tone: "violet" },
   { href: "/dashboard/orders", labelKey: "nav.orders", icon: Package, tone: "violet" },
+  { href: "/dashboard/compras", labelKey: "nav.purchasing", icon: Truck, tone: "violet" },
   { href: "/dashboard/devoluciones", labelKey: "nav.returns", icon: Undo2, tone: "violet" },
   { href: "/dashboard/exceptions", labelKey: "nav.exceptions", icon: TriangleAlert, tone: "violet" },
   { href: "/dashboard/stores", labelKey: "nav.stores", icon: StoreIcon, tone: "violet" },

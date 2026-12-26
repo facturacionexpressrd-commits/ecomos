@@ -22,6 +22,7 @@ export async function lookupOrder(storeId: string, sender: Sender, orderName: st
     placedAt: true,
     financialStatus: true,
     customer: { select: { email: true, raw: true } },
+    dispatch: { select: { carrier: true, trackingNumber: true } },
     supplierOrders: {
       select: {
         status: true,
@@ -56,6 +57,7 @@ export async function lookupOrder(storeId: string, sender: Sender, orderName: st
       placedAt: order.placedAt.toISOString().slice(0, 10),
       financialStatus: order.financialStatus,
       verified: sameEmail(order.customer?.email, sender.email) || (!!sender.phone && phoneOf(order.customer?.raw) === sender.phone),
+      ownDispatch: order.dispatch,
       shipments: order.supplierOrders.flatMap((so): OrderFacts["shipments"] =>
         so.fulfillments.length
           ? so.fulfillments.map((f) => ({

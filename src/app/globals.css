@@ -136,7 +136,7 @@ body {
 [data-theme="dark"] .border-neutral-100 { border-color: rgba(255, 255, 255, 0.06); }
 [data-theme="dark"] .border-neutral-200 { border-color: rgba(255, 255, 255, 0.08); }
 [data-theme="dark"] .border-neutral-300 { border-color: rgba(255, 255, 255, 0.14); }
-[data-theme="dark"] .divide-neutral-100 > :not([hidden]) ~ :not([hidden]) {
+[data-theme="dark"] .divide-neutral-100 > * {
   border-color: rgba(255, 255, 255, 0.06);
 }
 [data-theme="dark"] .bg-sky-100 { background-color: rgba(56, 189, 248, 0.14); }

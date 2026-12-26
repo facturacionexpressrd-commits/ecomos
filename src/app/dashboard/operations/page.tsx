@@ -8,6 +8,7 @@ import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/c
 import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
 import { LiveTicker } from "@/components/orchestrator/LiveTicker";
 import { buildDayEvents, isPaid, paymentLabel, startOfRdDay, supplierLabel, type DayEvent } from "@/lib/operations-day";
+import { shipState } from "@/lib/purchasing/shipping";
 import { CreditCard, Truck, ShieldAlert, MessageCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -74,6 +75,8 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
           totalPrice: true,
           currency: true,
           financialStatus: true,
+          raw: true,
+          dispatch: { select: { id: true } },
           supplierOrders: { orderBy: { createdAt: "desc" }, take: 1, select: { status: true, supplier: true } },
           _count: { select: { lineItems: true } },
         },
@@ -251,7 +254,7 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
                             </span>
                           </td>
                           <td className="px-5 py-2 text-xs text-neutral-500">
-                            {supplier ? `${supplier.supplier.toUpperCase()} · ${supplierLabel(supplier.status, t)}` : t("ops.notSent")}
+                            {supplier ? `${supplier.supplier.toUpperCase()} · ${supplierLabel(supplier.status, t)}` : t(`buy.ship.${shipState({ raw: o.raw, financialStatus: o.financialStatus, dispatched: !!o.dispatch })}`)}
                           </td>
                         </tr>
                       );

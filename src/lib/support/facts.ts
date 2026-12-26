@@ -7,6 +7,8 @@ export type OrderFacts = {
   financialStatus: string | null;
   /** true si el correo del remitente es el del cliente del pedido. */
   verified: boolean;
+  /** Enviada por la propia tienda (Compras y envíos). */
+  ownDispatch?: { carrier: string | null; trackingNumber: string | null } | null;
   shipments: { supplierStatus: string; fulfillmentStatus: string | null; carrier: string | null; trackingNumber: string | null }[];
 };
 
@@ -27,7 +29,10 @@ export function factsForPrompt(result: LookupResult): string {
     return `Existe un pedido ${f.orderName}, pero el correo o teléfono de quien escribe no coincide con el del cliente del pedido. No compartas estado ni rastreo: pide que escriba desde el correo o el teléfono de la compra.`;
   }
   const lines = [`Pedido ${f.orderName}, hecho el ${f.placedAt}. Estado de pago: ${f.financialStatus ?? "desconocido"}.`];
-  if (!f.shipments.length) lines.push("Aún no hay pedido al proveedor ni envío registrado.");
+  if (f.ownDispatch) {
+    const n = f.ownDispatch.trackingNumber;
+    lines.push(`La tienda ya marcó el pedido como enviado o entregado.${n ? ` Rastreo: ${f.ownDispatch.carrier ? `${f.ownDispatch.carrier} ` : ""}${n}.` : " Sin número de rastreo."}`);
+  } else if (!f.shipments.length) lines.push("Aún no hay pedido al proveedor ni envío registrado.");
   for (const s of f.shipments) {
     const track = s.trackingNumber ? ` Rastreo: ${s.carrier ? `${s.carrier} ` : ""}${s.trackingNumber}.` : " Sin número de rastreo todavía.";
     lines.push(`Proveedor: ${s.supplierStatus}; envío: ${s.fulfillmentStatus ?? "sin crear"}.${track}`);

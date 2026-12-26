@@ -123,11 +123,12 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
     }),
   ]);
 
-  const [otherSpendDays, supportTickets30d, reviews, competitors] = await Promise.all([
+  const [otherSpendDays, supportTickets30d, reviews, competitors, vendors] = await Promise.all([
     prisma.adSpendDaily.findMany({ where: { storeId, date: { gte: since7 } }, distinct: ["date"], select: { date: true } }),
     prisma.supportTicket.count({ where: { storeId, channel: { not: "test" }, createdAt: { gte: since30 } } }),
     prisma.customerReview.count({ where: { storeId } }),
     prisma.competitor.count({ where: { storeId } }),
+    prisma.vendor.count({ where: { storeId, archivedAt: null } }),
   ]);
 
   const aiConfigured = !!process.env.ANTHROPIC_API_KEY;
@@ -140,6 +141,7 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
     shopifyConnected: shopifyConnected > 0,
     metaConnected: metaAccounts > 0,
     cjConnected: !!cj?.connectedAt,
+    vendors,
     aiConfigured,
     products,
     orders7d,
