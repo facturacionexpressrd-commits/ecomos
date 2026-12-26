@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { readNightly } from "@/lib/jobs/nightly-status";
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -130,9 +131,8 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
   ]);
 
   const aiConfigured = !!process.env.ANTHROPIC_API_KEY;
-  const runMeta = (lastNightly?.metadata ?? {}) as { storeOk?: unknown; jobFailed?: unknown };
   const nightly = nightlyState(
-    lastNightly ? { at: lastNightly.createdAt, ok: runMeta.storeOk === true && runMeta.jobFailed === false } : null,
+    lastNightly ? { at: lastNightly.createdAt, ok: readNightly(lastNightly.metadata).ok } : null,
     now
   );
 
