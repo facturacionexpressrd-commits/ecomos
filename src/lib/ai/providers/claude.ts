@@ -1,5 +1,5 @@
 import { AIProvider, AIGeneratedContent } from "../types";
-import { askClaude, CLAUDE_MODEL } from "../ask";
+import { askClaude, CLAUDE_MODEL, readJson } from "../ask";
 
 /** The one Claude model every AI feature uses. Sonnet: strong writing at a fraction of Opus cost. */
 export { CLAUDE_MODEL };
@@ -98,36 +98,18 @@ Return ONLY valid JSON, no markdown formatting.`;
   }
 
   private parseProductCopyResponse(response: string): AIGeneratedContent {
-    try {
-      // Remove markdown code blocks if present
-      let cleanedResponse = response.trim();
-      if (cleanedResponse.startsWith("```json")) {
-        cleanedResponse = cleanedResponse.slice(7);
-      }
-      if (cleanedResponse.startsWith("```")) {
-        cleanedResponse = cleanedResponse.slice(3);
-      }
-      if (cleanedResponse.endsWith("```")) {
-        cleanedResponse = cleanedResponse.slice(0, -3);
-      }
-
-      const parsed = JSON.parse(cleanedResponse.trim());
-      return {
-        headline: parsed.headline || "",
-        description: parsed.description || "",
-        bulletPoints: Array.isArray(parsed.bulletPoints)
-          ? parsed.bulletPoints
-          : [],
-        seoKeywords: Array.isArray(parsed.seoKeywords)
-          ? parsed.seoKeywords
-          : [],
-        confidence: typeof parsed.confidence === "number"
-          ? parsed.confidence
-          : 0.8,
-      };
-    } catch {
-      throw new Error(`Failed to parse AI response: ${response}`);
-    }
+    const parsed = readJson(response, "object") as Record<string, unknown>;
+    const text = (v: unknown) => (typeof v === "string" ? v : "");
+    const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    // Guardar un copy vacío como si fuera una sugerencia confunde más que un error.
+    if (!text(parsed.headline) || !text(parsed.description)) throw new Error("El copy de Claude llegó incompleto");
+    return {
+      headline: text(parsed.headline),
+      description: text(parsed.description),
+      bulletPoints: list(parsed.bulletPoints),
+      seoKeywords: list(parsed.seoKeywords),
+      confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0.8,
+    };
   }
 
   protected callClaude(prompt: string, maxTokens = 1500): Promise<string> {

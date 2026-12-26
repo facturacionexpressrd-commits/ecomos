@@ -39,6 +39,11 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
   install the main Shopify app; needs a custom-distribution app + SHOPIFY_ALT_* env (only one alt app supported today). Next candidates: 7:00 brief job,
   a reviews source (Judge.me / Shopify) to feed hooks.
 
+## Update 2026-12-26 (audit fixes)
+- Done: one profit source, Order Hub, nightly failure reporting, security patches, analysis checks, creative ideas fix.
+- Open (owner): Shopify rejected an app client secret on 2026-12-25 (fix in Vercel); connect Meta; Resend domain; costs for
+  13 variants; import reviews. 4 high npm alerts need Prisma 8.
+
 ## Current State (verified 2026-10-01)
 - Deployed: https://ecomos-omega.vercel.app, `/api/health` → 200
 - Agent Dashboard: `/components/agents/agents-dashboard.tsx` ready (awaiting Runable webhook integration)

@@ -18,7 +18,7 @@ Code comments and UI copy are in **Spanish**. Keep it that way. This `ai/` layer
 
 ## Stack (VERIFIED against package.json + code, 2026-10-16)
 
-Next.js 16.3 (App Router, `src/proxy.ts` — not `middleware.ts`) · React 19.2 · TypeScript strict · Tailwind v4 · **Prisma 7** over PostgreSQL (Supabase-hosted, `@prisma/adapter-pg`) · Supabase Auth (`@supabase/ssr`) · **Anthropic Claude** for every AI feature · Stripe billing · Shopify OAuth · Meta Graph API · pg-boss job queues · Vercel · npm · **vitest** for unit tests.
+Next.js 16.4 (App Router, `src/proxy.ts` — not `middleware.ts`) · React 19.2 · TypeScript strict · Tailwind v4 · **Prisma 7** over PostgreSQL (Supabase-hosted, `@prisma/adapter-pg`) · Supabase Auth (`@supabase/ssr`) · **Anthropic Claude** for every AI feature · Stripe billing · Shopify OAuth · Meta Graph API · pg-boss job queues · Vercel · npm · **vitest** for unit tests.
 
 There is no OpenAI dependency, no pgvector, and no embeddings layer.
 
