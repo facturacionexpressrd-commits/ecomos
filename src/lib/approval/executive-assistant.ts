@@ -1,4 +1,4 @@
-import { askClaude } from "@/lib/ai/ask";
+import { askClaude, readJson } from "@/lib/ai/ask";
 import { ExecutiveAssistantInput } from "./types";
 import { verify, factsFromData, type Fact, type ClaimedAnswer } from "@/lib/ai/verify";
 import { CLAUDE_MODEL } from "@/lib/ai/providers/claude";
@@ -66,12 +66,7 @@ List one citation per fact your explanation states a number for.`;
   private async callClaude(prompt: string): Promise<ClaimedAnswer> {
     const text = await askClaude({ apiKey: this.apiKey, model: this.model, prompt, maxTokens: 800 });
 
-    let parsed: { explanation?: unknown; citations?: unknown };
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      throw new Error("Claude did not return valid JSON");
-    }
+    const parsed = readJson(text, "object") as { explanation?: unknown; citations?: unknown };
     if (typeof parsed.explanation !== "string" || !Array.isArray(parsed.citations)) {
       throw new Error("Claude's response is missing explanation or citations");
     }

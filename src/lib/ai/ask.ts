@@ -33,3 +33,21 @@ export async function askClaude(input: {
   if (!text) throw new Error("Claude no devolvió texto");
   return text;
 }
+
+/**
+ * Lee el JSON de una respuesta de Claude. A veces lo envuelve en ```json o escribe una frase antes o
+ * después aunque se le pida que no: se toma desde el primer corchete o llave hasta su cierre.
+ */
+export function readJson(text: string, kind: "array" | "object"): unknown {
+  const [open, close] = kind === "array" ? ["[", "]"] : ["{", "}"];
+  const end = text.lastIndexOf(close);
+  // La frase previa puede traer un corchete suelto: se prueba cada apertura hasta que una sirva.
+  for (let start = text.indexOf(open); start >= 0 && start < end; start = text.indexOf(open, start + 1)) {
+    try {
+      return JSON.parse(text.slice(start, end + 1));
+    } catch {
+      // sigue con la próxima apertura
+    }
+  }
+  throw new Error(`Claude no devolvió un JSON válido: ${text.slice(0, 300)}`);
+}

@@ -182,6 +182,14 @@ SHOPIFY_ALT9_* (each with _API_KEY, _API_SECRET, _SHOPS); tests in `tests/shopif
 by another store; 30 Deep Society (0c57uv-pt.myshopify.com) uses SHOPIFY_ALT2_* with the "EcomOS" app in the
 30 Deep Society Dev Dashboard org (app URL ecomos-omega, redirect /api/shopify/callback, legacy install flow).
 
+2026-12-26 — Audit fixes (PRs #53–#56 + this one). Every screen that shows profit reads `loadPeriodMetrics` (orders +
+current costs); `DailyFinancialMetric` is only for anomaly alerts, the Meta rollup and the Brain's day count. Order Hub uses
+`order.name`, RD time and `orderProfit` (null = cost missing). Nightly status lives in `src/lib/jobs/nightly-status.ts`
+(`issues`: token/sync/job). Next 16.4.6. Conversion checks real selling price vs list and cost; Demand flags variants about
+to sell out; SEO groups storewide notices. One-shot Claude calls go through `askClaude`/`readJson` (`src/lib/ai/ask.ts`):
+thinking disabled, text read by block type, JSON tolerated with prose around it. Creative ideas use the product page and
+reviews (`src/lib/ai/creative-brief.ts`) and drop ideas with unbacked numbers or quotes. No migrations.
+
 2026-12-17 (h) — Profit closes without Meta: `src/lib/finance/order-days.ts` (`rollupOrderDays`, called by `runDaily()` for
 every connected store) upserts DailyFinancialMetric for every UTC day with orders in the last 14 days. The Meta rollup
 now uses the same `upsertDailyMetric`, so both paths compute identically; ad spend is still subtracted separately from
