@@ -26,7 +26,7 @@ export const AGENT_RULES = {
   "Competitor Agent": "partial", // se cargan a mano
   "P&L Agent": ["shopify"],
   "Pricing Agent": "partial", // propone, no aplica precios en Shopify
-  "Positioning Agent": "missing",
+  "Positioning Agent": ["claude", "shopify"],
   "Offer Builder Agent": ["shopify"],
   "Supplier Finder": ["cj"],
   "Supplier Scoring": "missing",

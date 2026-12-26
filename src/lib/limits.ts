@@ -55,3 +55,15 @@ export async function agentChatQuotaExceeded(storeId: string) {
   const [lastMinute, lastDay] = await Promise.all([count(60_000), count(86_400_000)]);
   return exceeded({ lastMinute, lastDay }, AGENT_CHAT_LIMITS);
 }
+
+/** Una fila por intento: guarda la propuesta de posicionamiento y sirve de contador. */
+export const POSITIONING_AUDIT_ACTION = "positioning.requested";
+export const POSITIONING_LIMITS: Limits = { perMinute: 5, perDay: 50 };
+
+export async function positioningQuotaExceeded(storeId: string) {
+  const now = Date.now();
+  const count = (ms: number) =>
+    prisma.auditLog.count({ where: { storeId, action: POSITIONING_AUDIT_ACTION, createdAt: { gte: new Date(now - ms) } } });
+  const [lastMinute, lastDay] = await Promise.all([count(60_000), count(86_400_000)]);
+  return exceeded({ lastMinute, lastDay }, POSITIONING_LIMITS);
+}
