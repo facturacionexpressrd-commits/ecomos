@@ -50,14 +50,19 @@ export function shouldContinue(r: { processed: number; more: boolean }) {
  */
 export async function drainAndContinue() {
   const result = await drainQueues();
+  if (shouldContinue(result)) await handOffDrain();
+  return result;
+}
+
+/** Pide a una función nueva, con su propio tiempo, que procese lo que quede en la cola. */
+export async function handOffDrain() {
   const base = process.env.NEXT_PUBLIC_APP_URL;
   const secret = process.env.CRON_SECRET;
-  if (shouldContinue(result) && base && secret) {
+  if (base && secret) {
     await fetch(`${base}/api/cron/drain`, {
       method: "POST",
       headers: { Authorization: `Bearer ${secret}` },
       signal: AbortSignal.timeout(10_000),
     }).catch((err) => reportError(err, { where: "[drain handoff]" }));
   }
-  return result;
 }
