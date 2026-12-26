@@ -1,3 +1,4 @@
+import { askClaude } from "@/lib/ai/ask";
 import { ExecutiveAssistantInput } from "./types";
 import { verify, factsFromData, type Fact, type ClaimedAnswer } from "@/lib/ai/verify";
 import { CLAUDE_MODEL } from "@/lib/ai/providers/claude";
@@ -63,42 +64,11 @@ List one citation per fact your explanation states a number for.`;
   }
 
   private async callClaude(prompt: string): Promise<ClaimedAnswer> {
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": this.apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: this.model,
-        max_tokens: 512,
-        messages: [
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-      }),
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(
-        `Claude API error: ${error.error?.message || "Unknown error"}`
-      );
-    }
-
-    const data = await response.json();
-    const content = data.content?.[0];
-
-    if (!content || content.type !== "text") {
-      throw new Error("Invalid response from Claude API");
-    }
+    const text = await askClaude({ apiKey: this.apiKey, model: this.model, prompt, maxTokens: 800 });
 
     let parsed: { explanation?: unknown; citations?: unknown };
     try {
-      parsed = JSON.parse(content.text);
+      parsed = JSON.parse(text);
     } catch {
       throw new Error("Claude did not return valid JSON");
     }

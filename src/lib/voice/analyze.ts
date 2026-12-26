@@ -1,4 +1,4 @@
-import { CLAUDE_MODEL } from "@/lib/ai/providers/claude";
+import { askClaude } from "@/lib/ai/ask";
 
 // Voz del cliente: Claude agrupa reseñas y mensajes de soporte en temas (elogios, quejas,
 // preguntas) y propone hooks para anuncios. Regla dura: cada cita debe existir tal cual en los
@@ -73,12 +73,5 @@ export function verifyInsight(data: VoiceInsightData, sources: VoiceSource[]): V
 export async function callClaude(prompt: string): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY no configurada");
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 1800, messages: [{ role: "user", content: prompt }] }),
-  });
-  if (!res.ok) throw new Error(`Claude ${res.status}`);
-  const data = (await res.json()) as { content?: { type: string; text?: string }[] };
-  return data.content?.find((c) => c.type === "text")?.text ?? "";
+  return askClaude({ apiKey, prompt, maxTokens: 2500 });
 }
