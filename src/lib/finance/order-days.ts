@@ -71,17 +71,18 @@ export function metricsByDay(orders: PeriodOrder[], fees: { feePercent: number; 
 }
 
 /**
- * Utilidad por día directo de las órdenes. El cierre nocturno solo cubre 14 días, así que un periodo
- * más largo leído de DailyFinancialMetric podría salir incompleto.
+ * Utilidad por día directo de las órdenes y los costos de AHORA. Es la única fuente para mostrar
+ * utilidad en pantalla: DailyFinancialMetric se escribe de madrugada y solo cubre 14 días, así que
+ * tras cargar un costo queda atrasada y cada pantalla mostraba una utilidad distinta.
  */
-export async function loadPeriodMetrics(storeId: string, since: Date) {
+export async function loadPeriodMetrics(storeId: string, since: Date, until?: Date) {
   const [store, orders] = await Promise.all([
     prisma.store.findUniqueOrThrow({
       where: { id: storeId },
       select: { paymentFeePercent: true, paymentFeeFixed: true },
     }),
     prisma.order.findMany({
-      where: { storeId, placedAt: { gte: since } },
+      where: { storeId, placedAt: { gte: since, ...(until ? { lt: until } : {}) } },
       select: {
         placedAt: true,
         totalPrice: true,
@@ -101,6 +102,21 @@ export async function loadPeriodMetrics(storeId: string, since: Date) {
     })),
     { feePercent: store.paymentFeePercent.toNumber(), feeFixed: store.paymentFeeFixed.toNumber() }
   );
+}
+
+/** Margen de contribución (0-1) de un grupo de días; null sin ingresos. Puro. */
+export function contributionMargin(days: { grossRevenue: number; contributionProfit: number }[]): number | null {
+  const revenue = days.reduce((s, d) => s + d.grossRevenue, 0);
+  if (revenue <= 0) return null;
+  return days.reduce((s, d) => s + d.contributionProfit, 0) / revenue;
+}
+
+/** Margen de contribución de los últimos 30 días. Un solo día (el último) es puro ruido. */
+export async function loadContributionMargin(storeId: string, now = new Date()): Promise<number | null> {
+  const since = new Date(now);
+  since.setUTCHours(0, 0, 0, 0);
+  since.setUTCDate(since.getUTCDate() - 29);
+  return contributionMargin(await loadPeriodMetrics(storeId, since));
 }
 
 /** Escribe (o corrige) la fila diaria de un día. */

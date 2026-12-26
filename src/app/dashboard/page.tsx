@@ -14,6 +14,7 @@ import { NextActions, type NextAction } from "@/components/orchestrator/NextActi
 import { AgentTerminal, type AgentRunLine } from "@/components/orchestrator/AgentTerminal";
 import { getT, getLocale } from "@/lib/i18n/server";
 import { describeActivity } from "@/lib/activity";
+import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { buildPeriodPnl } from "@/lib/finance/period-pnl";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 
@@ -73,7 +74,6 @@ export default async function OrchestratorPage({
 
   const [
     store,
-    latestMetrics,
     recentMetrics,
     spendRows,
     topLineItems,
@@ -90,14 +90,7 @@ export default async function OrchestratorPage({
       where: { id: storeId },
       include: { organization: { select: { subscriptionStatus: true } } },
     }),
-    prisma.dailyFinancialMetric.findFirst({
-      where: { storeId },
-      orderBy: { date: "desc" },
-    }),
-    prisma.dailyFinancialMetric.findMany({
-      where: { storeId, date: { gte: since7 } },
-      orderBy: { date: "asc" },
-    }),
+    loadPeriodMetrics(storeId, since7),
     loadAdSpend(storeId, { gte: since7 }),
     prisma.orderLineItem.findMany({
       where: { storeId, order: { placedAt: { gte: since7 } } },
@@ -142,13 +135,7 @@ export default async function OrchestratorPage({
   // P&L de 7 días: ingresos, costos y pauta sobre la MISMA ventana. Antes se restaban 7 días de
   // pauta a un solo día de ingresos y la utilidad salía subestimada.
   const pnl = buildPeriodPnl(
-    recentMetrics.map((m) => ({
-      date: m.date,
-      grossRevenue: toNum(m.grossRevenue),
-      refunds: toNum(m.refunds),
-      fees: toNum(m.fees),
-      cogs: toNum(m.cogs),
-    })),
+    recentMetrics,
     spendRows.map((r) => ({ date: r.date, spend: toNum(r.spend) }))
   );
   const revenue = pnl.revenue;
@@ -229,13 +216,14 @@ export default async function OrchestratorPage({
         </div>
         <DailyPnL
           storeName={store.name}
-          date={latestMetrics?.date ?? new Date()}
+          date={recentMetrics.at(-1)?.date ?? new Date()}
           periodLabel={t("home.period")}
           revenue={revenue}
           costs={costs}
           netProfit={netProfit}
           bestSellers={bestSellers}
           currency={currency}
+          missingCostUnits={recentMetrics.reduce((s, m) => s + m.unknownCostUnits, 0)}
         />
       </div>
     </div>

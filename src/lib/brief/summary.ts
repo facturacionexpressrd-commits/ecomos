@@ -11,8 +11,8 @@ export type Brief = {
   day: string;
   currency: string;
   yesterday: { orders: number; revenue: number; topSellers: BriefSeller[] };
-  /** Utilidad de 7 días; null si aún no hay días cerrados (sin filas de DailyFinancialMetric). */
-  week: { revenue: number; netProfit: number; marginPct: number | null } | null;
+  /** Utilidad de 7 días; null si no hubo órdenes. missingCostUnits: vendidas sin costo cargado. */
+  week: { revenue: number; netProfit: number; marginPct: number | null; missingCostUnits?: number } | null;
   pending: { count: number; items: { id: string; title: string; description: string; priority: string; actionType: string }[] };
   /** Errores de las últimas 24 h, ya en texto legible (sin metadata cruda). */
   problems: string[];
@@ -52,6 +52,7 @@ export function briefSummary(b: Brief, fmt: (n: number) => string, t: T = makeT(
         : t("brief.weekMargin", { profit: fmt(b.week.netProfit), margin: b.week.marginPct })
       : t("brief.noWeek")
   );
+  if (b.week?.missingCostUnits) lines.push(count(b.week.missingCostUnits, "brief.noCostOne", "brief.noCostMany"));
   if (b.pending.count > 0) lines.push(count(b.pending.count, "brief.waitOne", "brief.waitMany"));
   if (b.problems.length > 0) lines.push(count(b.problems.length, "brief.problemOne", "brief.problemMany"));
   if (b.openExceptions > 0) lines.push(count(b.openExceptions, "brief.issueOne", "brief.issueMany"));

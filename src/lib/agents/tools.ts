@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { OpportunityScorer } from "@/lib/research/scoring";
 import { ACTIVE_META } from "@/lib/meta/status";
 import { CAPABILITIES, hasCapability, type StoreAccessGrant } from "@/lib/auth/capabilities";
@@ -196,7 +197,7 @@ const resumenTienda: AgentTool = {
   skillKey: "store_analytics",
   description:
     "Resumen de la tienda en una ventana de días: ingresos, reembolsos, comisiones, COGS y ganancia de " +
-    "contribución (métricas diarias ya calculadas), cantidad de órdenes, productos, campañas Meta activas e " +
+    "contribución (calculados con las órdenes y los costos actuales), cantidad de órdenes, productos, campañas Meta activas e " +
     "incidencias de fulfillment abiertas.",
   requiredCapability: CAPABILITIES.storeRead,
   inputSchema: {
@@ -212,16 +213,7 @@ const resumenTienda: AgentTool = {
     const from = since(dias);
 
     const [metrics, orders, productCount, campaigns, openExceptions, store] = await Promise.all([
-      prisma.dailyFinancialMetric.findMany({
-        where: { storeId: ctx.storeId, date: { gte: from } },
-        select: {
-          grossRevenue: true,
-          refunds: true,
-          fees: true,
-          cogs: true,
-          contributionProfit: true,
-        },
-      }),
+      loadPeriodMetrics(ctx.storeId, from),
       prisma.order.aggregate({
         where: { storeId: ctx.storeId, placedAt: { gte: from } },
         _count: true,
@@ -239,14 +231,14 @@ const resumenTienda: AgentTool = {
     ]);
 
     const sum = (key: "grossRevenue" | "refunds" | "fees" | "cogs" | "contributionProfit") =>
-      Number(metrics.reduce((total, row) => total + (num(row[key]) ?? 0), 0).toFixed(2));
+      Number(metrics.reduce((total, row) => total + row[key], 0).toFixed(2));
 
     return {
       data: {
         ventana: windowLabel(dias),
-        diasConMetricas: metrics.length,
-        // Las métricas diarias las calcula un job: si faltan días, el total es parcial.
-        metricasCompletas: metrics.length >= dias,
+        diasConVentas: metrics.length,
+        // Sin costo cargado, esas unidades cuentan como costo 0 y la ganancia sale inflada.
+        unidadesVendidasSinCosto: metrics.reduce((total, row) => total + row.unknownCostUnits, 0),
         ingresosBrutos: metrics.length ? sum("grossRevenue") : null,
         reembolsos: metrics.length ? sum("refunds") : null,
         comisionesEstimadas: metrics.length ? sum("fees") : null,
@@ -262,7 +254,7 @@ const resumenTienda: AgentTool = {
         ultimaSincronizacionProductos: store?.productsSyncedAt?.toISOString() ?? null,
         nota:
           "Las comisiones son una estimación (porcentaje configurado en la tienda), no cobros reales de Shopify. " +
-          "Si faltan días con métricas, los totales son parciales.",
+          "Si hay unidades vendidas sin costo, la ganancia está sobrestimada: dilo.",
       },
       source: { labelKey: "source.storeMetrics", windowDays: dias },
     };

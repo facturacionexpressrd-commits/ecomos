@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getT, getLocale } from "@/lib/i18n/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { PageHeader } from "@/components/dashboard/ui/PageHeader";
@@ -41,7 +42,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
 
   const [spend30, metrics30, recent, platformRevenue, latestOrder] = await Promise.all([
     loadAdSpend(storeId, { gte: since30, lt: todayStart }),
-    prisma.dailyFinancialMetric.findMany({ where: { storeId, date: { gte: since30, lt: todayStart } }, select: { date: true, grossRevenue: true } }),
+    loadPeriodMetrics(storeId, since30, todayStart),
     prisma.adSpendDaily.findMany({
       where: { storeId },
       orderBy: { date: "desc" },
@@ -58,7 +59,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   const by30 = spendByChannel(rows30);
   const by7 = spendByChannel(rows30.filter((r) => r.date >= since7));
   const total30 = by30.reduce((s, c) => s + c.spend, 0);
-  const revenue30 = metrics30.reduce((s, m) => s + toNum(m.grossRevenue), 0);
+  const revenue30 = metrics30.reduce((s, m) => s + m.grossRevenue, 0);
   const mer = total30 > 0 && revenue30 > 0 ? revenue30 / total30 : null;
   const roas = new Map(platformRevenue.map((p) => [p.channel, p._sum.revenue && p._sum.spend && toNum(p._sum.spend) > 0 ? toNum(p._sum.revenue) / toNum(p._sum.spend) : null]));
 

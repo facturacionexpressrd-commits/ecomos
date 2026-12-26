@@ -4,7 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { PageHeader, EmptyState, StatusPill } from "@/components/dashboard/ui/PageHeader";
 import SendToCjButton from "@/components/orders/SendToCjButton";
-import { getT } from "@/lib/i18n/server";
+import { getT, getLocale } from "@/lib/i18n/server";
+import { orderProfit } from "@/lib/finance/order-profit";
+import { paidByHand } from "@/lib/finance/daily";
 
 export default async function OrderHubPage({
   searchParams,
@@ -13,6 +15,12 @@ export default async function OrderHubPage({
 }) {
   const { store: requestedStoreId } = await searchParams;
   const t = await getT();
+  // Hora de RD, como el resto de la app: el servidor corre en UTC y la fecha salía un día después.
+  const when = new Intl.DateTimeFormat((await getLocale()) === "en" ? "en-US" : "es-DO", {
+    timeZone: "America/Santo_Domingo",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
   const supabase = await createClient();
   const {
@@ -30,7 +38,8 @@ export default async function OrderHubPage({
     );
   }
 
-  const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { organizationId: true } });
+  const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { organizationId: true, paymentFeePercent: true, paymentFeeFixed: true } });
+  const fees = { feePercent: store.paymentFeePercent.toNumber(), feeFixed: store.paymentFeeFixed.toNumber() };
   const cjConnected = !!(await prisma.supplierConnection.findUnique({
     where: { organizationId_supplier: { organizationId: store.organizationId, supplier: "cj" } },
     select: { id: true },
@@ -42,7 +51,9 @@ export default async function OrderHubPage({
     orderBy: { placedAt: "desc" },
     take: 50,
     include: {
-      lineItems: { select: { variant: { select: { supplierLinks: { where: { supplier: "cj" }, select: { id: true } } } } } },
+      refunds: { select: { amount: true } },
+      transactions: { select: { kind: true, status: true, gateway: true } },
+      lineItems: { select: { quantity: true, variant: { select: { cost: true, supplierLinks: { where: { supplier: "cj" }, select: { id: true } } } } } },
       supplierOrders: {
         include: {
           fulfillments: {
@@ -73,7 +84,19 @@ export default async function OrderHubPage({
       ) : (
         <div className="space-y-4">
           {orders.map((order) => {
-            const totalMargin = order.supplierOrders.reduce((sum, so) => sum + Number(so.estimatedMargin), 0);
+            // Con proveedor, su margen ya incluye el envío real; sin proveedor, la misma cuenta que Finanzas.
+            const viaSupplier = order.supplierOrders.length > 0;
+            const profit = viaSupplier
+              ? order.supplierOrders.reduce((sum, so) => sum + Number(so.estimatedMargin), 0)
+              : orderProfit(
+                  {
+                    totalPrice: order.totalPrice.toNumber(),
+                    refunded: order.refunds.reduce((sum, r) => sum + r.amount.toNumber(), 0),
+                    noFee: paidByHand(order.transactions),
+                    lines: order.lineItems.map((li) => ({ quantity: li.quantity, unitCost: li.variant?.cost?.toNumber() ?? null })),
+                  },
+                  fees
+                );
             const allCompleted =
               order.supplierOrders.length > 0 &&
               order.supplierOrders.every((so) => so.status === "delivered" || so.status === "cancelled");
@@ -85,16 +108,20 @@ export default async function OrderHubPage({
                 <div className="mb-4 flex items-start justify-between">
                   <div>
                     <p className="text-xs font-medium text-faint">
-                      {t("orders.orderNumber", { number: order.shopifyGid?.slice(-8) ?? "" })}
+                      {t("orders.orderNumber", { number: order.name.replace(/^#/, "") })}
                     </p>
                     <p className="font-mono text-2xl font-medium text-hi">${Number(order.totalPrice).toFixed(2)}</p>
-                    <p className="mt-0.5 text-xs text-lo">{new Date(order.placedAt).toLocaleString()}</p>
+                    <p className="mt-0.5 text-xs text-lo">{when.format(order.placedAt)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs text-faint">{t("orders.estimatedMargin")}</p>
-                    <p className={`font-mono text-xl font-medium ${totalMargin >= 0 ? "text-teal" : "text-coral"}`}>
-                      ${totalMargin.toFixed(2)}
-                    </p>
+                    <p className="text-xs text-faint">{t(viaSupplier ? "orders.estimatedMargin" : "orders.profit")}</p>
+                    {profit === null ? (
+                      <p className="text-sm text-gold">{t("orders.noCost")}</p>
+                    ) : (
+                      <p className={`font-mono text-xl font-medium ${profit >= 0 ? "text-teal" : "text-coral"}`}>
+                        {profit < 0 ? "-" : ""}${Math.abs(profit).toFixed(2)}
+                      </p>
+                    )}
                     {order.supplierOrders.length > 0 && (
                       <p className={`text-xs ${allCompleted ? "text-teal" : "text-gold"}`}>
                         {allCompleted ? t("orders.completed") : t("orders.inProgress")}
@@ -146,7 +173,7 @@ export default async function OrderHubPage({
                             <div className="mb-3 rounded-lg bg-white/5 p-2.5 text-sm">
                               <p className="font-medium text-hi">{latestEvent.status}</p>
                               <p className="text-xs text-lo">{latestEvent.message}</p>
-                              <p className="text-xs text-faint">{new Date(latestEvent.timestamp).toLocaleString()}</p>
+                              <p className="text-xs text-faint">{when.format(latestEvent.timestamp)}</p>
                             </div>
                           )}
 

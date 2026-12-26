@@ -17,8 +17,8 @@ import { SpendCapForm } from "@/components/orchestrator/SpendCapForm";
 
 // Finanzas: el brief de una página con datos reales de la tienda — qué vendió, qué costó, cuánto
 // quedó y qué decidir. El periodo se elige (7, 30 o 60 días) y es el mismo para ingresos, costos y pauta.
-// Fuentes: Order y OrderLineItem + costo por variante, gasto de pauta y ApprovalAction pendientes. La
-// proyección usa DailyFinancialMetric (cierre nocturno).
+// Fuentes: Order y OrderLineItem + costo por variante, gasto de pauta y ApprovalAction pendientes. Todo,
+// también la proyección, sale de las órdenes con los costos actuales (loadPeriodMetrics).
 
 // 60 es lo más atrás que Shopify entrega órdenes sin el permiso read_all_orders.
 const PERIODS = [7, 30, 60];
@@ -83,10 +83,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       select: { id: true, title: true, description: true, priority: true, actionType: true },
     }),
     prisma.productVariant.count({ where: { storeId, cost: null } }),
-    prisma.dailyFinancialMetric.findMany({
-      where: { storeId, date: { gte: since14, lt: todayStart } },
-      select: { date: true, grossRevenue: true, refunds: true, fees: true, cogs: true },
-    }),
+    loadPeriodMetrics(storeId, since14, todayStart),
     loadAdSpend(storeId, { gte: since14, lt: todayStart }),
   ]);
 
@@ -117,14 +114,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   // Todas las líneas, también las de productos borrados o personalizados que no salen en `margins`.
   const unitsSold = lines.reduce((s, l) => s + l.quantity, 0);
 
+  // Solo lo vendido sin costo infla la utilidad; una variante sin costo que no se vendió, no.
+  const unknownCostUnits = metrics.reduce((s, m) => s + m.unknownCostUnits, 0);
+
   const pnl14 = buildPeriodPnl(
-    metrics14.map((m) => ({
-      date: m.date,
-      grossRevenue: toNum(m.grossRevenue),
-      refunds: toNum(m.refunds),
-      fees: toNum(m.fees),
-      cogs: toNum(m.cogs),
-    })),
+    metrics14,
     spend14.map((r) => ({ date: r.date, spend: toNum(r.spend) }))
   );
   const projection = projectNext(
@@ -223,8 +217,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
           {variantsMissingCost > 0 && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
-              {t("fin.missing", { count: variantsMissingCost })}{" "}
-              <Link href={`/dashboard/products?store=${storeId}`} className="font-semibold underline">
+              {unknownCostUnits > 0
+                ? t("fin.missingSold", { count: unknownCostUnits })
+                : t("fin.missingUnsold", { count: variantsMissingCost })}{" "}
+              <Link href={`/dashboard/products/costos?store=${storeId}`} className="font-semibold underline">
                 {t("fin.enterCosts")}
               </Link>
             </p>

@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { loadContributionMargin } from "@/lib/finance/order-days";
 import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import {
@@ -70,10 +71,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   }
 
   // Get financial data
-  const latestDaily = await prisma.dailyFinancialMetric.findFirst({
-    where: { storeId: campaign.storeId },
-    orderBy: { date: "desc" },
-  });
+  const margin = await loadContributionMargin(campaign.storeId);
 
   // Estimate metrics
   const storeRevenue = await prisma.order.aggregate({
@@ -92,11 +90,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
 
   const campaignRevenue =
     (storeRevenue._sum.totalPrice?.toNumber() ?? 0) * campaignSpendRatio;
-  const avgContributionMargin = latestDaily
-    ? (latestDaily.contributionProfit.toNumber() /
-        latestDaily.grossRevenue.toNumber()) *
-      100
-    : 0;
+  const avgContributionMargin = (margin ?? 0) * 100;
 
   const campaignProfit = campaignRevenue * (avgContributionMargin / 100);
   const campaignSpend = campaign.totalSpend.toNumber();

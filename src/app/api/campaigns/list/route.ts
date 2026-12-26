@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { loadContributionMargin } from "@/lib/finance/order-days";
 import { prisma } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
@@ -66,16 +67,9 @@ export async function GET(req: NextRequest) {
         : 0;
 
     // Get financial data
-    const latestDaily = await prisma.dailyFinancialMetric.findFirst({
-      where: { storeId },
-      orderBy: { date: "desc" },
-    });
+    const margin = await loadContributionMargin(storeId);
 
-    const avgContributionMargin = latestDaily
-      ? (latestDaily.contributionProfit.toNumber() /
-          latestDaily.grossRevenue.toNumber()) *
-        100
-      : 0;
+    const avgContributionMargin = (margin ?? 0) * 100;
 
     // Calculate metrics for each campaign
     const campaignsWithMetrics = campaigns.map((campaign) => {
