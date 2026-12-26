@@ -49,14 +49,24 @@ export async function sendEmail(input: {
   }
 }
 
+const escapeText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * true si se puede escribir a clientes: hace falta un dominio verificado. El remitente de prueba de
+ * Resend solo entrega al correo dueño de la cuenta.
+ */
+export function canEmailCustomers(env: { RESEND_API_KEY?: string; EMAIL_FROM?: string } = process.env as never): boolean {
+  return !!env.RESEND_API_KEY && !!env.EMAIL_FROM && !/@resend\.dev\b/i.test(env.EMAIL_FROM);
+}
+
 /** Shared visual frame every transactional email uses, so the app has one consistent look. */
-export function emailLayout(bodyHtml: string): string {
+export function emailLayout(bodyHtml: string, opts: { brand?: string; footer?: string } = {}): string {
   return `
     <div style="font-family: -apple-system, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px 24px;">
-      <p style="font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #e7b158; margin: 0 0 12px;">EcomOS</p>
+      <p style="font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #e7b158; margin: 0 0 12px;">${escapeText(opts.brand ?? "EcomOS")}</p>
       ${bodyHtml}
       <p style="color: #8a8a8a; font-size: 12px; margin-top: 32px; border-top: 1px solid #e5e5e5; padding-top: 16px;">
-        You're receiving this because of activity on your EcomOS account.
+        ${escapeText(opts.footer ?? "You're receiving this because of activity on your EcomOS account.")}
       </p>
     </div>
   `;

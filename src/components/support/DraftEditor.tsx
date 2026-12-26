@@ -4,9 +4,26 @@ import { useState } from "react";
 import type React from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
+import { mailtoLink } from "@/lib/support/contact";
 
 // Borrador del agente: se puede editar, enviar (dos clics) o descartar. Nada sale sin este clic.
-export function DraftEditor({ messageId, initialBody, isTest, canDecide }: { messageId: string; initialBody: string; isTest: boolean; canDecide: boolean }) {
+export function DraftEditor({
+  messageId,
+  initialBody,
+  isTest,
+  canDecide,
+  replyTo,
+  canSend = true,
+}: {
+  messageId: string;
+  initialBody: string;
+  isTest: boolean;
+  canDecide: boolean;
+  /** Correo y asunto para responder desde el correo propio; null en WhatsApp y pruebas. */
+  replyTo?: { email: string; subject: string } | null;
+  /** false: EcomOS aún no puede escribir a clientes (falta el dominio de correo). */
+  canSend?: boolean;
+}) {
   const router = useRouter();
   const t = useT();
   const [body, setBody] = useState(initialBody);
@@ -41,6 +58,7 @@ export function DraftEditor({ messageId, initialBody, isTest, canDecide }: { mes
         className="w-full rounded-md border border-neutral-200 bg-white p-2 text-sm text-neutral-900"
       />
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {!canSend && <p className="mt-2 text-xs text-amber-800">{t("contact.cantSend")}</p>}
       {canDecide ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {confirming ? (
@@ -58,13 +76,29 @@ export function DraftEditor({ messageId, initialBody, isTest, canDecide }: { mes
             </>
           ) : (
             <>
-              <button
-                disabled={busy || !body.trim()}
-                onClick={() => setConfirming(true)}
-                className="rounded-md bg-violet-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-              >
-                {t("support.send")}
-              </button>
+              {canSend && (
+                <button
+                  disabled={busy || !body.trim()}
+                  onClick={() => setConfirming(true)}
+                  className="rounded-md bg-violet-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  {t("support.send")}
+                </button>
+              )}
+              {replyTo && (
+                <>
+                  <a href={mailtoLink(replyTo.email, replyTo.subject, body)} className={`rounded-md px-3 py-1.5 text-sm font-medium ${canSend ? "border border-neutral-200 text-neutral-700" : "bg-violet-700 text-white"}`}>
+                    {t("contact.replyOwn")}
+                  </a>
+                  <button
+                    disabled={busy || !body.trim()}
+                    onClick={() => call("/api/support/messages/mark-sent", { messageId, body })}
+                    className="rounded-md border border-neutral-200 px-3 py-1.5 text-sm text-neutral-700 disabled:opacity-50"
+                  >
+                    {t("contact.markSent")}
+                  </button>
+                </>
+              )}
               <button disabled={busy} onClick={() => call("/api/support/messages/discard", { messageId })} className="rounded-md border border-neutral-200 px-3 py-1.5 text-sm text-neutral-700">
                 {t("support.discard")}
               </button>

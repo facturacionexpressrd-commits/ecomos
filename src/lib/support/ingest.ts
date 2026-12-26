@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { reportError } from "@/lib/alerts";
 import { notifyApprovers } from "@/lib/approval/recommender";
+import { publicStoreName } from "./contact";
 import { baseSubject, classifyIntent, extractOrderNumber, needsHuman, stripQuoted } from "./classify";
 import { factsForPrompt, lookupOrder } from "./lookup";
 import { buildPrompt, draftReply, fallbackDraft } from "./draft";
@@ -11,7 +12,7 @@ import { buildPrompt, draftReply, fallbackDraft } from "./draft";
 
 export type InboundMessage = {
   storeId: string; // ya resuelto y verificado por quien llama
-  channel: "email" | "whatsapp" | "test";
+  channel: "email" | "whatsapp" | "web" | "test";
   fromEmail: string | null;
   /** WhatsApp: número en dígitos, sin "+". */
   fromPhone?: string | null;
@@ -31,7 +32,8 @@ export async function ingestInbound(msg: InboundMessage): Promise<{ ticketId: st
     where: { id: msg.storeId },
     select: { id: true, organizationId: true, name: true },
   });
-  const storeName = store.name;
+  // Los clientes nunca deben ver "xxxx.myshopify.com" como nombre de la tienda.
+  const storeName = publicStoreName(store.name) ?? "la tienda";
 
   const text = stripQuoted(msg.body) || msg.body.trim();
   const intent = classifyIntent(`${msg.subject}\n${text}`);

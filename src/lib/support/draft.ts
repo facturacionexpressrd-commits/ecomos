@@ -12,10 +12,10 @@ export function buildPrompt(input: {
   needsHuman: boolean;
   message: string;
   facts: string;
-  channel?: "email" | "whatsapp" | "test";
+  channel?: "email" | "whatsapp" | "web" | "test";
 }): string {
   const wa = input.channel === "whatsapp";
-  return `Eres el agente de atención al cliente de la tienda "${input.storeName}". Escribe el BORRADOR de respuesta a este ${wa ? "mensaje de WhatsApp" : "correo"}.
+  return `Eres el agente de atención al cliente de ${input.storeName === "la tienda" ? "una tienda en línea" : `la tienda "${input.storeName}"`}. Escribe el BORRADOR de respuesta a este ${wa ? "mensaje de WhatsApp" : "correo"}.
 
 Reglas:
 - Responde en el mismo idioma del cliente. Tono cálido, breve (máximo ${wa ? "70 palabras, estilo chat, sin saludos formales" : "120 palabras"}), sin emojis.
