@@ -33,7 +33,7 @@ export async function ingestInbound(msg: InboundMessage): Promise<{ ticketId: st
     select: { id: true, organizationId: true, name: true },
   });
   // Los clientes nunca deben ver "xxxx.myshopify.com" como nombre de la tienda.
-  const storeName = publicStoreName(store.name) ?? "la tienda";
+  const storeName = publicStoreName(store.name);
 
   const text = stripQuoted(msg.body) || msg.body.trim();
   const intent = classifyIntent(`${msg.subject}\n${text}`);
@@ -50,7 +50,8 @@ export async function ingestInbound(msg: InboundMessage): Promise<{ ticketId: st
     where: {
       storeId: store.id,
       ...(email ? { customerEmail: email } : { customerPhone: phone }),
-      channel: msg.channel,
+      // El formulario web se responde por correo: si el cliente contesta, sigue la misma conversación.
+      channel: msg.channel === "email" ? { in: ["email", "web"] } : msg.channel,
       updatedAt: { gte: since },
       status: { not: "closed" },
     },

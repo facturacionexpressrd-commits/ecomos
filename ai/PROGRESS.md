@@ -1,5 +1,10 @@
 # Progress
 
+2026-12-26 — Customer email is live on `mail.premothemovie.com` (Resend; `EMAIL_FROM`, `SUPPORT_INBOUND_DOMAIN`,
+`RESEND_WEBHOOK_SECRET` set in Vercel Prod). Support replies show the store's name as sender (`withSenderName` in
+`src/lib/email.ts`), drafts are signed in the customer's language, and an email answer to a contact-page message
+continues the same ticket. No schema change.
+
 2026-12-26 — Shopify completeness check (`src/lib/shopify/verify-orders.ts`): the nightly job compares the last 55 days
 of orders with Shopify's own count, records it in `AuditLog` (`shopify.orders_checked`, shown in Activity) and refetches
 all orders when some are missing or were saved without a fulfillment status. A customer field the app may not read no

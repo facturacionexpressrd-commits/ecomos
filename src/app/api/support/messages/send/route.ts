@@ -65,6 +65,8 @@ export async function POST(req: NextRequest) {
       to: ticket.customerEmail!,
       subject,
       html,
+      // El cliente no conoce EcomOS: ve el nombre de la tienda.
+      fromName: publicStoreName(ticket.store.name) ?? "Soporte",
       ...(domain ? { replyTo: inboundAddress(ticket.storeId, domain) } : {}),
     });
     sent = result.sent;
