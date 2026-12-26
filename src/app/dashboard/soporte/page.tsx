@@ -6,6 +6,9 @@ import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
 import { DraftEditor, CloseTicketButton, TestMessageForm, WhatsAppConnect } from "@/components/support/DraftEditor";
+import { ContactSettings } from "@/components/support/ContactSettings";
+import { canEmailCustomers } from "@/lib/email";
+import { publicStoreName } from "@/lib/support/contact";
 import { inboundAddress } from "@/lib/support/classify";
 
 // Bandeja de soporte (Customer Service Agent). Los correos de clientes entran por Resend, el agente
@@ -86,6 +89,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
       })
     : null;
 
+  const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true } });
   const [waChannel, canConnect] = [
     await prisma.whatsAppChannel.findUnique({ where: { storeId }, select: { displayPhone: true, verifiedName: true } }),
     hasCapability(grants, storeId, CAPABILITIES.storeConnect),
@@ -94,6 +98,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://ecomos-omega.vercel.app";
   const domain = process.env.SUPPORT_INBOUND_DOMAIN;
   const emailReady = !!domain && !!process.env.RESEND_WEBHOOK_SECRET;
+  const byEmail = selected?.channel === "email" || selected?.channel === "web";
   const qs = (extra: Record<string, string>) => new URLSearchParams({ store: storeId, ...(ver ? { ver } : {}), ...extra }).toString();
 
   return (
@@ -116,7 +121,13 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
         )}
       </div>
 
-      <details className="rounded-xl border border-neutral-200 bg-white p-4 text-sm" open={!waChannel && canConnect}>
+      <section className="rounded-xl border border-neutral-200 bg-white p-4 text-sm">
+        <p className="font-medium text-neutral-900">{t("contact.cardTitle")}</p>
+        <p className="mb-3 mt-1 text-xs text-neutral-600">{t("contact.cardBody")}</p>
+        <ContactSettings storeId={storeId} url={`${appUrl}/contacto/${storeId}`} name={publicStoreName(store.name)} canEdit={canConnect} />
+      </section>
+
+      <details className="rounded-xl border border-neutral-200 bg-white p-4 text-sm">
         <summary className="cursor-pointer font-medium text-neutral-900">
           WhatsApp {waChannel ? `· ${t("support.waConnected")} ${waChannel.displayPhone ?? ""}${waChannel.verifiedName ? ` (${waChannel.verifiedName})` : ""}` : `· ${t("support.waOff")}`}
         </summary>
@@ -171,6 +182,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                 {tk.needsHuman && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">{t("support.humanDecides")}</span>}
                 {tk._count.messages > 0 && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-violet-700">{t("support.draftReady")}</span>}
                 {tk.channel === "test" && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-500">{t("support.test")}</span>}
+                {tk.channel === "web" && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-sky-700">{t("contact.badge")}</span>}
                 {tk.channel === "whatsapp" && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">WhatsApp</span>}
               </div>
             </Link>
@@ -207,7 +219,15 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
 
             {selected.messages.map((m) =>
               m.status === "draft" ? (
-                <DraftEditor key={m.id} messageId={m.id} initialBody={m.body} isTest={selected.channel === "test"} canDecide={canDecide} />
+                <DraftEditor
+                  key={m.id}
+                  messageId={m.id}
+                  initialBody={m.body}
+                  isTest={selected.channel === "test"}
+                  canDecide={canDecide}
+                  replyTo={byEmail && selected.customerEmail ? { email: selected.customerEmail, subject: selected.subject } : null}
+                  canSend={!byEmail || canEmailCustomers()}
+                />
               ) : (
                 <div key={m.id} className={`rounded-lg p-3 text-sm ${m.direction === "inbound" ? "bg-neutral-50" : "ml-8 bg-lime-50"}`}>
                   <p className="mb-1 text-xs text-neutral-500">

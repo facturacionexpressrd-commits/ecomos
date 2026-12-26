@@ -46,6 +46,6 @@ export async function proxy(request: NextRequest) {
 // skip saves a Supabase auth round trip.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/shopify/webhooks|api/billing/webhook|api/cron|api/health|api/support/inbound|privacy|terms|data-deletion).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/shopify/webhooks|api/billing/webhook|api/cron|api/health|api/support/inbound|api/support/contact|contacto/|privacy|terms|data-deletion).*)",
   ],
 };
