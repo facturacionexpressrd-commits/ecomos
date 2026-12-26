@@ -1570,6 +1570,7 @@ export const es = {
   "act.denied": "Shopify no da acceso a {list}: falta aprobar el acceso a datos de clientes en la app",
   "act.someData": "parte de los datos",
   "act.nightOk": "Corrió el trabajo nocturno sin fallas",
+  "act.nightToken": "El trabajo nocturno corrió, pero no pudo renovar la conexión con Shopify: hay que revisar la app o reconectar la tienda",
   "act.nightFail": "El trabajo nocturno terminó con fallas",
   "act.ideaSent": "Envió una idea creativa a aprobación",
   "act.metaError": "Sincronizó Meta con 1 error",

@@ -4,6 +4,7 @@
 // Nunca se muestra metadata cruda: algunas acciones guardan correos (invitation.created).
 
 import { makeT, type T } from "@/lib/i18n";
+import { readNightly } from "@/lib/jobs/nightly-status";
 
 export type ActivityStatus = "auto" | "persona" | "aprobado" | "rechazado" | "error";
 export type ActivityModule =
@@ -150,11 +151,11 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
       };
     }
     case "nightly.completed": {
-      const ok = m.storeOk === true && m.jobFailed === false;
+      const { ok, issues } = readNightly(m);
       return {
         agent: "Task Manager Agent",
         module: "Cerebro",
-        text: ok ? t("act.nightOk") : t("act.nightFail"),
+        text: ok ? t("act.nightOk") : issues[0] === "token" ? t("act.nightToken") : t("act.nightFail"),
         status: ok ? "auto" : "error",
       };
     }

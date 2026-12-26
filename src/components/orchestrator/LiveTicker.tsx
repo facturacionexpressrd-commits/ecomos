@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { ACTIVE_META } from "@/lib/meta/status";
 import { tickerItems, type TickerTone } from "@/lib/live-status";
+import { readNightly } from "@/lib/jobs/nightly-status";
 import { getT } from "@/lib/i18n/server";
 
 const DOT_TONE: Record<TickerTone, string> = {
@@ -46,7 +47,6 @@ export async function LiveTicker({ storeId: requestedStoreId }: { storeId?: stri
     prisma.auditLog.count({ where: { storeId, action: "shopify.access_denied", createdAt: { gte: since48h } } }),
   ]);
 
-  const runMeta = (lastNightly?.metadata ?? {}) as { storeOk?: unknown; jobFailed?: unknown };
   const items = tickerItems({
     shopifyStatus: (store?.status as "connected" | "error" | "pending" | "disconnected" | undefined) ?? null,
     metaConnected: metaAccounts > 0,
@@ -56,7 +56,7 @@ export async function LiveTicker({ storeId: requestedStoreId }: { storeId?: stri
     nightly: lastNightly
       ? {
           hoursAgo: Math.floor((new Date().getTime() - lastNightly.createdAt.getTime()) / 3_600_000),
-          ok: runMeta.storeOk === true && runMeta.jobFailed === false,
+          ok: readNightly(lastNightly.metadata).ok,
         }
       : null,
     missingPermissions: denied > 0,

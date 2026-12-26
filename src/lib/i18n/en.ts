@@ -1568,6 +1568,7 @@ export const en: Record<keyof typeof es, string> = {
   "act.denied": "Shopify doesn't give access to {list}: customer data access still needs approval in the app",
   "act.someData": "some of the data",
   "act.nightOk": "Ran the nightly job with no failures",
+  "act.nightToken": "The nightly job ran, but it could not renew the Shopify connection: check the app or reconnect the store",
   "act.nightFail": "The nightly job finished with failures",
   "act.ideaSent": "Sent a creative idea for approval",
   "act.metaError": "Synced Meta with 1 error",
