@@ -5,6 +5,17 @@ import { reportError } from "@/lib/alerts";
 // real users; until then this exists so the app degrades to "works for you" not "works for no one".
 const DEFAULT_FROM = "EcomOS <onboarding@resend.dev>";
 
+/**
+ * Cambia solo el nombre visible del remitente. El nombre lo escribe la tienda: se le quita todo lo
+ * que podría alterar la cabecera (comillas, <>, saltos de línea). Si no queda nada, no cambia.
+ */
+export function withSenderName(from: string, name?: string): string {
+  const clean = (name ?? "").replace(/["<>\\\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!clean) return from;
+  const address = from.match(/<([^>]+)>/)?.[1] ?? from;
+  return `"${clean}" <${address.trim()}>`;
+}
+
 export type EmailResult = { sent: boolean; reason?: string };
 
 /**
@@ -17,6 +28,8 @@ export async function sendEmail(input: {
   subject: string;
   html: string;
   replyTo?: string;
+  /** Nombre visible del remitente. La dirección sigue siendo la de EMAIL_FROM. */
+  fromName?: string;
 }): Promise<EmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -29,7 +42,7 @@ export async function sendEmail(input: {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM || DEFAULT_FROM,
+        from: withSenderName(process.env.EMAIL_FROM || DEFAULT_FROM, input.fromName),
         to: input.to,
         subject: input.subject,
         html: input.html,

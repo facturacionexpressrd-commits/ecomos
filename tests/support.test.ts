@@ -98,6 +98,13 @@ describe("hechos y borrador", () => {
     expect(p).toContain("Nunca prometas reembolsos");
     expect(p).toContain("lo decide una persona");
   });
+  it("firma en el idioma del cliente, con o sin nombre de tienda", () => {
+    const p = (storeName: string | null) => buildPrompt({ storeName, customerName: null, intent: "other", needsHuman: false, message: "hi", facts: "x" });
+    expect(p("30 Deep")).toContain('"The 30 Deep team" en inglés');
+    expect(p(null)).toContain('"Customer support team" en inglés');
+    expect(p(null)).not.toContain("null");
+    expect(fallbackDraft(null, null, false)).toMatch(/Equipo de atención al cliente$/);
+  });
   it("el respaldo saluda por el nombre y firma la tienda", () => {
     expect(fallbackDraft("30 Deep", "Ana Pérez", false)).toMatch(/^Hola Ana,[\s\S]*Equipo de 30 Deep$/);
   });
