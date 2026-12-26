@@ -1,13 +1,13 @@
 import { AIProvider, AIGeneratedContent } from "../types";
+import { askClaude, CLAUDE_MODEL } from "../ask";
 
 /** The one Claude model every AI feature uses. Sonnet: strong writing at a fraction of Opus cost. */
-export const CLAUDE_MODEL = "claude-sonnet-5";
+export { CLAUDE_MODEL };
 
 export class ClaudeAIProvider implements AIProvider {
   name = "claude";
   private apiKey: string;
   private model: string;
-  private baseUrl: string = "https://api.anthropic.com/v1";
 
   constructor(apiKey: string, model: string = CLAUDE_MODEL) {
     this.apiKey = apiKey;
@@ -130,38 +130,7 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   }
 
-  protected async callClaude(prompt: string, maxTokens = 1024): Promise<string> {
-    const response = await fetch(`${this.baseUrl}/messages`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": this.apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: this.model,
-        max_tokens: maxTokens,
-        messages: [
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-      }),
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(`Claude API error: ${error.error?.message || "Unknown error"}`);
-    }
-
-    const data = await response.json();
-    const content = data.content?.[0];
-
-    if (!content || content.type !== "text") {
-      throw new Error("Invalid response from Claude API");
-    }
-
-    return content.text;
+  protected callClaude(prompt: string, maxTokens = 1500): Promise<string> {
+    return askClaude({ apiKey: this.apiKey, model: this.model, prompt, maxTokens });
   }
 }

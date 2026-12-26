@@ -1,4 +1,4 @@
-import { CLAUDE_MODEL } from "@/lib/ai/providers/claude";
+import { askClaude } from "@/lib/ai/ask";
 import type { SupportIntent } from "./classify";
 
 // Redacta la respuesta al cliente. Es un BORRADOR: una persona lo revisa y lo envía. Reglas duras:
@@ -48,13 +48,5 @@ export function fallbackDraft(storeName: string, customerName: string | null, ne
 export async function draftReply(prompt: string): Promise<string | null> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return null;
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: 600, messages: [{ role: "user", content: prompt }] }),
-  });
-  if (!res.ok) throw new Error(`Claude ${res.status}`);
-  const data = (await res.json()) as { content?: { type: string; text?: string }[] };
-  const text = data.content?.find((c) => c.type === "text")?.text?.trim();
-  return text || null;
+  return askClaude({ apiKey, prompt, maxTokens: 800 });
 }
