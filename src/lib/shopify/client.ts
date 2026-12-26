@@ -148,6 +148,18 @@ export async function exchangeLegacyToken(shop: string, accessToken: string): Pr
   });
 }
 
+/**
+ * true si TODOS los errores son campos de cliente que la app no puede ver: Shopify los devuelve en
+ * null y entrega lo demás. "not approved to access the X object" es otra cosa: ahí no llega nada.
+ */
+export function onlyHiddenFields(errors: unknown): boolean {
+  return (
+    Array.isArray(errors) &&
+    errors.length > 0 &&
+    errors.every((e) => /not approved to use the \w+ field/i.test(String((e as { message?: unknown } | null)?.message ?? "")))
+  );
+}
+
 export async function shopifyGraphQL<T>(
   shop: string,
   accessToken: string,
@@ -168,7 +180,8 @@ export async function shopifyGraphQL<T>(
   }
 
   const json = (await res.json()) as { data?: T; errors?: unknown };
-  if (json.errors) {
+  // Campo tapado (p. ej. el teléfono sin permiso): el resto de la respuesta sirve y se usa.
+  if (json.errors && !(json.data && onlyHiddenFields(json.errors))) {
     throw new Error(`Shopify GraphQL errors: ${JSON.stringify(json.errors)}`);
   }
   return json.data as T;

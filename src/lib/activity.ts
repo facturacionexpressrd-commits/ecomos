@@ -138,6 +138,17 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
         status: str(m, "severity") === "info" ? "auto" : "error",
       };
     }
+    case "shopify.orders_checked": {
+      const missing = num(m, "missing") ?? 0;
+      const extra = num(m, "extra") ?? 0;
+      const vars = { ecomos: num(m, "ecomos") ?? "?", shopify: num(m, "shopify") ?? "?" };
+      return {
+        agent: "Store Agent",
+        module: "Integraciones",
+        text: missing > 0 ? t("act.ordersMissing", { ...vars, count: missing }) : extra > 0 ? t("act.ordersExtra", { ...vars, count: extra }) : t("act.ordersOk", vars),
+        status: missing > 0 ? "error" : "auto",
+      };
+    }
     case "shopify.access_denied": {
       const names: Record<string, string> = { customers: t("act.rCustomers"), orders: t("act.rOrders"), products: t("act.rProducts") };
       const list = arr(m, "resources")

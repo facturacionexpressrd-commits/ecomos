@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import { getStoreAccessToken, migrateLegacyToken } from "@/lib/shopify/token";
 import { enqueueSyncStore } from "@/lib/jobs/boss";
-import { drainAndContinue } from "@/lib/jobs/drain";
+import { drainAndContinue, handOffDrain } from "@/lib/jobs/drain";
+import { verifyOrders } from "@/lib/shopify/verify-orders";
 import { registerWebhooks } from "@/lib/shopify/webhooks";
 import { syncAllMetaAccounts } from "@/lib/meta/sync";
 import { generateApprovalRecommendations } from "@/lib/approval/recommender";
@@ -54,6 +55,11 @@ export async function runDaily() {
   const meta = await attempt(syncAllMetaAccounts);
   // Runs after the Meta sync above so recommendations are based on today's spend data.
   const recommendations = await attempt(generateApprovalRecommendations);
+
+  // ¿Están todas las órdenes? Si falta alguna se vuelve a pedir todo, en otra función con su propio tiempo.
+  const ordersChecks = [];
+  for (const store of stores) ordersChecks.push(await attempt(() => verifyOrders(store)));
+  if (ordersChecks.some((c) => c.ok && c.value.refetch)) await attempt(handOffDrain);
 
   // Cierre diario de utilidad para cada día con órdenes (últimos 14 días), haya o no pauta en Meta.
   // Una tienda que falla no detiene a las demás; los días con error quedan en el resultado.
@@ -110,5 +116,5 @@ export async function runDaily() {
   const briefs = await attempt(() => sendDailyBriefs(stores.map((store) => store.id), new Date()));
 
   // Individual CJ link failures are recorded on each link (shown on the product page), not as a job failure.
-  return { failed, stores: stores.length, shopify, drain, cjOrders, cjLinks, meta, recommendations, profitDays, anomalies, spendGuard, briefs };
+  return { failed, stores: stores.length, shopify, drain, ordersChecks, cjOrders, cjLinks, meta, recommendations, profitDays, anomalies, spendGuard, briefs };
 }

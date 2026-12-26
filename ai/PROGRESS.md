@@ -1,5 +1,10 @@
 # Progress
 
+2026-12-26 — Shopify completeness check (`src/lib/shopify/verify-orders.ts`): the nightly job compares the last 55 days
+of orders with Shopify's own count, records it in `AuditLog` (`shopify.orders_checked`, shown in Activity) and refetches
+all orders when some are missing or were saved without a fulfillment status. A customer field the app may not read no
+longer stops the sync (`onlyHiddenFields` in `src/lib/shopify/client.ts`). No schema or scope change.
+
 2026-12-25 — Positioning agent (`/dashboard/posicionamiento`, `POST /api/ai/positioning`): one Claude call per product on
 request, audience/difference/message, quotes checked against the product page and unbacked numbers rejected. Saved in
 `AuditLog` (`positioning.requested`), which is also the quota (5/min, 50/day per store). No schema change.

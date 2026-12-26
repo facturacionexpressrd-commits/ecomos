@@ -87,3 +87,7 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
   connect the number in the Support inbox with Phone number ID + permanent system-user token.
 - Not built: template messages (replies after 24 h).
 
+## Update 2026-12-26 (Shopify data)
+- Branch `feat/shopify-completo`: nightly order count check, refetch of incomplete orders, tolerant customer fields.
+- Not included: orders older than 60 days (needs the `read_all_orders` scope and reconnecting the store) and Meta sales
+  attribution (store revenue is still split evenly across campaigns in `src/app/api/campaigns/list/route.ts`).
