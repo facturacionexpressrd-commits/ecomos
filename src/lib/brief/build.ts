@@ -2,6 +2,7 @@
 // llamador ya verificó el acceso (página) o es el trabajo nocturno (servidor).
 
 import { prisma } from "@/lib/db";
+import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { buildPeriodPnl } from "@/lib/finance/period-pnl";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 import { describeActivity } from "@/lib/activity";
@@ -35,10 +36,7 @@ export async function buildBrief(storeId: string, now: Date, t: T = makeT("es"))
       where: { storeId, order: { placedAt: { gte: dayStart, lt: todayStart } } },
       select: { quantity: true, netAmount: true, variant: { select: { product: { select: { id: true, title: true } } } } },
     }),
-    prisma.dailyFinancialMetric.findMany({
-      where: { storeId, date: { gte: weekStart, lt: todayStart } },
-      select: { date: true, grossRevenue: true, refunds: true, fees: true, cogs: true },
-    }),
+    loadPeriodMetrics(storeId, weekStart, todayStart),
     loadAdSpend(storeId, { gte: weekStart, lt: todayStart }),
     prisma.approvalAction.findMany({
       where: { storeId, status: "pending" },
@@ -88,13 +86,7 @@ export async function buildBrief(storeId: string, now: Date, t: T = makeT("es"))
   const pnl =
     metrics.length > 0
       ? buildPeriodPnl(
-          metrics.map((m) => ({
-            date: m.date,
-            grossRevenue: toNum(m.grossRevenue),
-            refunds: toNum(m.refunds),
-            fees: toNum(m.fees),
-            cogs: toNum(m.cogs),
-          })),
+          metrics,
           spend.map((s) => ({ date: s.date, spend: toNum(s.spend) }))
         )
       : null;
@@ -115,7 +107,7 @@ export async function buildBrief(storeId: string, now: Date, t: T = makeT("es"))
         .sort((a, b) => b.revenue - a.revenue)
         .slice(0, 5),
     },
-    week: pnl ? { revenue: pnl.revenue, netProfit: pnl.netProfit, marginPct: pnl.marginPct } : null,
+    week: pnl ? { revenue: pnl.revenue, netProfit: pnl.netProfit, marginPct: pnl.marginPct, missingCostUnits: metrics.reduce((s, m) => s + m.unknownCostUnits, 0) } : null,
     pending: {
       count: pendingCount,
       items: pending.sort((a, b) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9)).slice(0, 5),

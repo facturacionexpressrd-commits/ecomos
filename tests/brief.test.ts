@@ -46,11 +46,18 @@ describe("briefSummary", () => {
     ]);
   });
 
-  it("dice la verdad cuando no hay días cerrados", () => {
+  it("dice la verdad cuando no hubo órdenes en la semana", () => {
     const s = briefSummary({ ...base, problems: ["Meta Ads Agent: falló"] }, fmt);
     expect(s.title).toBe("Brief de 30 Deep: revisar problemas");
-    expect(s.lines).toContain("Utilidad 7 días: aún sin días cerrados.");
+    expect(s.lines).toContain("Utilidad 7 días: sin órdenes en la semana.");
     expect(s.lines).toContain("1 problema en las últimas 24 h.");
+  });
+});
+
+describe("brief con costos faltantes", () => {
+  it("avisa que la utilidad está inflada", () => {
+    const week = { revenue: 240, netProfit: 232, marginPct: 96.5, missingCostUnits: 5 };
+    expect(briefSummary({ ...base, week }, fmt).lines).toContain("5 unidades vendidas no tienen costo cargado: la utilidad real es menor.");
   });
 });
 

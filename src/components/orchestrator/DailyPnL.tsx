@@ -15,6 +15,7 @@ export async function DailyPnL({
   bestSellers,
   currency = "USD",
   periodLabel,
+  missingCostUnits = 0,
 }: {
   storeName: string;
   date: Date;
@@ -24,6 +25,8 @@ export async function DailyPnL({
   bestSellers: BestSeller[];
   currency?: string;
   periodLabel?: string;
+  /** Unidades vendidas sin costo cargado: la utilidad sale sobrestimada y hay que decirlo. */
+  missingCostUnits?: number;
 }) {
   const t = await getT();
   const locale = (await getLocale()) === "en" ? "en-US" : "es-DO";
@@ -95,6 +98,9 @@ export async function DailyPnL({
         <span className="text-xs font-semibold uppercase tracking-[0.14em]">{t("home.net")}</span>
         <span className="font-mono text-xl font-semibold">{money(netProfit, currency)}</span>
       </section>
+      {missingCostUnits > 0 && (
+        <p className="text-[11px] text-amber-700">{t("fin.missingSold", { count: missingCostUnits })}</p>
+      )}
     </aside>
   );
 }
