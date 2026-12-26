@@ -119,6 +119,8 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
       const n = num(m, "count");
       return { agent: "Voice of Customer Agent", module: "Marketing", text: t("act.reviews", { count: n ?? "?" }), status: who };
     }
+    case "positioning.requested":
+      return { agent: "Positioning Agent", module: "Producto", text: t("act.positioning", { title: str(m, "productTitle") ?? "—" }), status: who };
     case "voice.analyzed":
       return { agent: "Voice of Customer Agent", module: "Marketing", text: t("act.voice"), status: who };
     case "whatsapp.connected":

@@ -31,6 +31,7 @@ import {
   Repeat,
   BadgeCheck,
   Undo2,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
@@ -51,6 +52,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard/actividad", labelKey: "nav.activity", icon: ScrollText, tone: "lime" },
   { href: "/dashboard/products", labelKey: "nav.products", icon: Boxes, tone: "sky" },
   { href: "/dashboard/ofertas", labelKey: "nav.offers", icon: Tag, tone: "sky" },
+  { href: "/dashboard/posicionamiento", labelKey: "nav.positioning", icon: Target, tone: "sky" },
   { href: "/dashboard/demanda", labelKey: "nav.demand", icon: TrendingUp, tone: "sky" },
   { href: "/dashboard/research", labelKey: "nav.research", icon: Telescope, tone: "sky" },
   { href: "/dashboard/competitors", labelKey: "nav.competitors", icon: Radar, tone: "sky" },

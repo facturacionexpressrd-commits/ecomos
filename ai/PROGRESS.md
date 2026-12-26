@@ -1,5 +1,9 @@
 # Progress
 
+2026-12-25 — Positioning agent (`/dashboard/posicionamiento`, `POST /api/ai/positioning`): one Claude call per product on
+request, audience/difference/message, quotes checked against the product page and unbacked numbers rejected. Saved in
+`AuditLog` (`positioning.requested`), which is also the quota (5/min, 50/day per store). No schema change.
+
 2026-12-25 — Returns agent (`/dashboard/devoluciones`): refunds on the last 90 days of orders by product and variant.
 Read-only, no Claude calls, no schema change. Logic in `src/lib/returns/`.
 
