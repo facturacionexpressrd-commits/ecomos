@@ -7,7 +7,7 @@ export type BriefSeller = { title: string; units: number; revenue: number };
 
 export type Brief = {
   storeName: string;
-  /** Día cubierto, YYYY-MM-DD en UTC (igual que DailyFinancialMetric). */
+  /** Día cubierto, YYYY-MM-DD en hora de RD (igual que DailyFinancialMetric). */
   day: string;
   currency: string;
   yesterday: { orders: number; revenue: number; topSellers: BriefSeller[] };

@@ -5,6 +5,7 @@
 
 import { prisma } from "@/lib/db";
 import { reportError } from "@/lib/alerts";
+import { calendarDay } from "@/lib/day";
 import { notifyApprovers } from "@/lib/approval/recommender";
 import { proposeCuts, type CampaignBudget } from "./spend-cap";
 
@@ -28,16 +29,14 @@ export async function runSpendGuard(now: Date) {
 }
 
 async function guardStore(storeId: string, organizationId: string, cap: number, now: Date) {
-  const todayStart = new Date(now);
-  todayStart.setUTCHours(0, 0, 0, 0);
-  const yesterday = new Date(todayStart);
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const today = calendarDay(now);
+  const yesterday = calendarDay(now, -1);
   const yKey = yesterday.toISOString().slice(0, 10);
   const fmt = (n: number) => `$${n.toFixed(2)}`;
 
   // 1) Gasto de ayer contra el límite.
   const spendRows = await prisma.metaSpendDaily.findMany({
-    where: { storeId, date: { gte: yesterday, lt: todayStart } },
+    where: { storeId, date: { gte: yesterday, lt: today } },
     select: { spend: true },
   });
   const spent = spendRows.reduce((s, r) => s + r.spend.toNumber(), 0);

@@ -9,6 +9,7 @@ import { LiveTicker } from "@/components/orchestrator/LiveTicker";
 import { ApprovalQueue, type PendingApproval } from "@/components/orchestrator/ApprovalQueue";
 import { EXECUTORS } from "@/lib/approval/decide";
 import { buildPeriodPnl, productMargins } from "@/lib/finance/period-pnl";
+import { calendarDay, dayStart } from "@/lib/day";
 import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 import { spendByChannel, CHANNEL_LABEL } from "@/lib/finance/ad-spend";
@@ -53,22 +54,19 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const canDecide = hasCapability(grants, storeId, CAPABILITIES.approvalsDecide);
   const canManageAds = hasCapability(grants, storeId, CAPABILITIES.campaignsManage);
 
-  const since = new Date();
-  since.setUTCHours(0, 0, 0, 0);
-  since.setUTCDate(since.getUTCDate() - (days - 1));
+  const now = new Date();
+  const since = calendarDay(now, -(days - 1));
 
   // Base de la proyección: los 14 días completos anteriores a hoy.
-  const todayStart = new Date();
-  todayStart.setUTCHours(0, 0, 0, 0);
-  const since14 = new Date(todayStart);
-  since14.setUTCDate(since14.getUTCDate() - 14);
+  const today = calendarDay(now);
+  const since14 = calendarDay(now, -14);
 
   const [store, metrics, spend, lines, latestOrder, pending, variantsMissingCost, metrics14, spend14] = await Promise.all([
     prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true, dailyAdSpendCap: true } }),
-    loadPeriodMetrics(storeId, since),
+    loadPeriodMetrics(storeId, dayStart(since)),
     loadAdSpend(storeId, { gte: since }),
     prisma.orderLineItem.findMany({
-      where: { storeId, order: { placedAt: { gte: since } } },
+      where: { storeId, order: { placedAt: { gte: dayStart(since) } } },
       select: {
         quantity: true,
         netAmount: true,
@@ -83,8 +81,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       select: { id: true, title: true, description: true, priority: true, actionType: true },
     }),
     prisma.productVariant.count({ where: { storeId, cost: null } }),
-    loadPeriodMetrics(storeId, since14, todayStart),
-    loadAdSpend(storeId, { gte: since14, lt: todayStart }),
+    loadPeriodMetrics(storeId, dayStart(since14), dayStart(today)),
+    loadAdSpend(storeId, { gte: since14, lt: today }),
   ]);
 
   const currency = latestOrder?.currency ?? "USD";

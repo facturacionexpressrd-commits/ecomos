@@ -1,23 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { metricsByDay, utcOrderDays } from "@/lib/finance/order-days";
+import { metricsByDay, orderDays } from "@/lib/finance/order-days";
 
-describe("utcOrderDays", () => {
-  it("agrupa por día UTC, sin repetir y en orden", () => {
-    const days = utcOrderDays([
-      new Date("2026-12-16T23:30:00Z"),
+describe("orderDays", () => {
+  it("agrupa por día de RD, sin repetir y en orden", () => {
+    const days = orderDays([
+      new Date("2026-12-16T23:30:00Z"), // 7:30 p. m. del 16
       new Date("2026-12-15T10:00:00Z"),
-      new Date("2026-12-16T01:00:00Z"),
+      new Date("2026-12-16T01:00:00Z"), // 9:00 p. m. del 15
+      new Date("2026-12-17T03:59:59Z"), // 11:59 p. m. del 16
     ]);
     expect(days.map((d) => d.toISOString())).toEqual(["2026-12-15T00:00:00.000Z", "2026-12-16T00:00:00.000Z"]);
   });
 
   it("sin órdenes no hay días", () => {
-    expect(utcOrderDays([])).toEqual([]);
+    expect(orderDays([])).toEqual([]);
   });
 });
 
 describe("metricsByDay", () => {
-  it("suma cada orden en su día UTC, con comisión y costo", () => {
+  it("suma cada orden en su día, con comisión y costo", () => {
     const order = (at: string, totalPrice: number) => ({
       placedAt: new Date(at),
       totalPrice,

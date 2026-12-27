@@ -1,6 +1,7 @@
 // Chargeback Agent: junta en un solo texto lo que EcomOS sabe de una orden, para responder una
 // disputa de pago. No envía nada: el comerciante lo revisa y lo pega en su pasarela. Pura.
 
+import { dayKey as day } from "@/lib/day";
 import type { T } from "@/lib/i18n";
 
 export type EvidenceOrder = {
@@ -18,8 +19,6 @@ export type EvidenceOrder = {
   shipments: { carrier: string | null; trackingNumber: string | null; deliveredAt: Date | null }[];
 };
 
-const day = (d: Date) => d.toISOString().slice(0, 10);
-
 export function buildEvidence(o: EvidenceOrder, t: T): string {
   const amount = (n: number) => `${o.currency} ${n.toFixed(2)}`;
   const section = (title: string, rows: string[]) => [title, ...(rows.length ? rows : [t("risk.ev.none")]), ""];
@@ -27,7 +26,7 @@ export function buildEvidence(o: EvidenceOrder, t: T): string {
   return [
     t("risk.ev.heading", { name: o.name }),
     "",
-    `${t("risk.ev.date")}: ${day(o.placedAt)} (UTC)`,
+    `${t("risk.ev.date")}: ${day(o.placedAt)} (UTC-4)`,
     `${t("risk.ev.total")}: ${amount(o.total)}`,
     `${t("risk.ev.status")}: ${o.financialStatus ?? t("risk.ev.none")}`,
     `${t("risk.ev.customer")}: ${[o.customerName, o.customerEmail].filter(Boolean).join(" · ") || t("risk.ev.none")}`,

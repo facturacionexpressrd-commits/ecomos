@@ -7,21 +7,20 @@
 
 import { prisma } from "@/lib/db";
 import { buildDailyMetric, paidByHand } from "@/lib/finance/daily";
+import { calendarDay, dayKey, dayStart } from "@/lib/day";
 
-/** Días UTC (a medianoche) en los que hubo órdenes, sin repetir y en orden. Puro. */
-export function utcOrderDays(placedAts: Date[]): Date[] {
-  const keys = new Set(placedAts.map((d) => d.toISOString().slice(0, 10)));
+/** Días de calendario (hora de RD) en los que hubo órdenes, sin repetir y en orden. Puro. */
+export function orderDays(placedAts: Date[]): Date[] {
+  const keys = new Set(placedAts.map(dayKey));
   return Array.from(keys)
     .sort()
     .map((k) => new Date(`${k}T00:00:00.000Z`));
 }
 
-/** Recalcula un día desde las órdenes reales (las devoluciones tardías corrigen la fila). */
+/** Recalcula un día de calendario desde las órdenes reales (las devoluciones tardías corrigen la fila). */
 export async function computeDailyMetric(storeId: string, date: Date) {
-  const startOfDay = new Date(date);
-  startOfDay.setUTCHours(0, 0, 0, 0);
-  const endOfDay = new Date(startOfDay);
-  endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
+  const startOfDay = dayStart(date);
+  const endOfDay = new Date(startOfDay.getTime() + 86_400_000);
 
   const [store, orders] = await Promise.all([
     prisma.store.findUniqueOrThrow({
@@ -61,11 +60,11 @@ type PeriodOrder = {
   lines: { quantity: number; unitCost: number | null }[];
 };
 
-/** Una fila por día UTC con órdenes, con la misma cuenta que el cierre nocturno. Pura. */
+/** Una fila por día (hora de RD) con órdenes, con la misma cuenta que el cierre nocturno. Pura. */
 export function metricsByDay(orders: PeriodOrder[], fees: { feePercent: number; feeFixed: number }) {
-  return utcOrderDays(orders.map((o) => o.placedAt)).map((date) => {
+  return orderDays(orders.map((o) => o.placedAt)).map((date) => {
     const key = date.toISOString().slice(0, 10);
-    const ofDay = orders.filter((o) => o.placedAt.toISOString().slice(0, 10) === key);
+    const ofDay = orders.filter((o) => dayKey(o.placedAt) === key);
     return { date, ...buildDailyMetric({ ...fees, orders: ofDay, lines: ofDay.flatMap((o) => o.lines) }) };
   });
 }
@@ -74,6 +73,7 @@ export function metricsByDay(orders: PeriodOrder[], fees: { feePercent: number; 
  * Utilidad por día directo de las órdenes y los costos de AHORA. Es la única fuente para mostrar
  * utilidad en pantalla: DailyFinancialMetric se escribe de madrugada y solo cubre 14 días, así que
  * tras cargar un costo queda atrasada y cada pantalla mostraba una utilidad distinta.
+ * `since` y `until` son instantes: para días completos, dayStart(calendarDay(...)).
  */
 export async function loadPeriodMetrics(storeId: string, since: Date, until?: Date) {
   const [store, orders] = await Promise.all([
@@ -113,10 +113,7 @@ export function contributionMargin(days: { grossRevenue: number; contributionPro
 
 /** Margen de contribución de los últimos 30 días. Un solo día (el último) es puro ruido. */
 export async function loadContributionMargin(storeId: string, now = new Date()): Promise<number | null> {
-  const since = new Date(now);
-  since.setUTCHours(0, 0, 0, 0);
-  since.setUTCDate(since.getUTCDate() - 29);
-  return contributionMargin(await loadPeriodMetrics(storeId, since));
+  return contributionMargin(await loadPeriodMetrics(storeId, dayStart(calendarDay(now, -29))));
 }
 
 /** Escribe (o corrige) la fila diaria de un día. */
@@ -132,21 +129,20 @@ export async function upsertDailyMetric(storeId: string, date: Date) {
 
 /**
  * Cierra cada día con órdenes de los últimos `days` días. Lo llama el trabajo nocturno para cada
- * tienda; la ventana móvil corrige órdenes y devoluciones que llegan tarde.
+ * tienda; la ventana móvil corrige órdenes y devoluciones que llegan tarde. También recalcula las
+ * filas ya escritas de la ventana: si sus órdenes se borraron o pasaron a otro día, no quedan ventas
+ * contadas dos veces. 15 días = lo que miran las alertas (src/lib/intelligence/run.ts).
  */
-export async function rollupOrderDays(storeId: string, now: Date, days = 14) {
-  const since = new Date(now);
-  since.setUTCHours(0, 0, 0, 0);
-  since.setUTCDate(since.getUTCDate() - days);
-
-  const orders = await prisma.order.findMany({
-    where: { storeId, placedAt: { gte: since } },
-    select: { placedAt: true },
-  });
+export async function rollupOrderDays(storeId: string, now: Date, days = 15) {
+  const since = calendarDay(now, -days);
+  const [orders, existing] = await Promise.all([
+    prisma.order.findMany({ where: { storeId, placedAt: { gte: dayStart(since) } }, select: { placedAt: true } }),
+    prisma.dailyFinancialMetric.findMany({ where: { storeId, date: { gte: since } }, select: { date: true } }),
+  ]);
 
   let written = 0;
   const errors: string[] = [];
-  for (const day of utcOrderDays(orders.map((o) => o.placedAt))) {
+  for (const day of orderDays([...orders.map((o) => o.placedAt), ...existing.map((m) => dayStart(m.date))])) {
     try {
       await upsertDailyMetric(storeId, day);
       written++;

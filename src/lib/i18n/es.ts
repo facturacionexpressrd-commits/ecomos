@@ -1803,7 +1803,7 @@ export const es = {
   "brief.title": "Brief de {store}: {head}",
   "briefp.noAccess": "No tienes acceso a esta tienda.",
   "briefp.eyebrow": "Brief de la mañana · {store}",
-  "briefp.covers": "Cubre el {day} (UTC). Generado a las {time}, hora de RD.",
+  "briefp.covers": "Cubre el {day}. Generado a las {time}, hora de RD.",
   "briefp.sold": "1 · Qué vendió ayer",
   "briefp.noSales": "Sin ventas ayer.",
   "briefp.orders": "órdenes",

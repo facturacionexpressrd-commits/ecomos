@@ -1,5 +1,6 @@
 "use client";
 
+import { dayKey } from "@/lib/day";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
@@ -21,7 +22,7 @@ export function SpendForms({ storeId }: { storeId: string }) {
   const router = useRouter();
   const t = useT();
   const [channel, setChannel] = useState<string>("tiktok");
-  const [date, setDate] = useState(() => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => dayKey(new Date(Date.now() - 86_400_000)));
   const [spend, setSpend] = useState("");
   const [conversions, setConversions] = useState("");
   const [revenue, setRevenue] = useState("");

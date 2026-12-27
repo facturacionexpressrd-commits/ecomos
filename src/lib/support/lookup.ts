@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { dayKey } from "@/lib/day";
 import type { LookupResult, OrderFacts } from "./facts";
 import { normalizePhone } from "./whatsapp";
 
@@ -54,7 +55,7 @@ export async function lookupOrder(storeId: string, sender: Sender, orderName: st
     facts: {
       orderId: order.id,
       orderName: order.name,
-      placedAt: order.placedAt.toISOString().slice(0, 10),
+      placedAt: dayKey(order.placedAt),
       financialStatus: order.financialStatus,
       verified: sameEmail(order.customer?.email, sender.email) || (!!sender.phone && phoneOf(order.customer?.raw) === sender.phone),
       ownDispatch: order.dispatch,

@@ -2,7 +2,7 @@
 // anteriores. Pura y conservadora: cada regla exige una base mínima para no gritar por ruido.
 
 export type DaySeries = {
-  /** YYYY-MM-DD (UTC, igual que DailyFinancialMetric). */
+  /** YYYY-MM-DD (día de RD, igual que DailyFinancialMetric). */
   day: string;
   orders: number;
   revenue: number;
@@ -17,7 +17,7 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 /**
- * `series` trae un elemento por día UTC (los días sin datos con ceros), ordenado de más viejo a
+ * `series` trae un elemento por día (los días sin datos con ceros), ordenado de más viejo a
  * más reciente, y el ÚLTIMO es ayer (el día de hoy aún no está completo y no se incluye).
  */
 export function detectAnomalies(series: DaySeries[], fmt: (n: number) => string): Anomaly[] {
