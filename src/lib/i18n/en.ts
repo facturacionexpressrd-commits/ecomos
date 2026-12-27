@@ -1801,7 +1801,7 @@ export const en: Record<keyof typeof es, string> = {
   "brief.title": "Brief for {store}: {head}",
   "briefp.noAccess": "You don't have access to this store.",
   "briefp.eyebrow": "Morning brief · {store}",
-  "briefp.covers": "Covers {day} (UTC). Generated at {time}, DR time.",
+  "briefp.covers": "Covers {day}. Generated at {time}, DR time.",
   "briefp.sold": "1 · What sold yesterday",
   "briefp.noSales": "No sales yesterday.",
   "briefp.orders": "orders",

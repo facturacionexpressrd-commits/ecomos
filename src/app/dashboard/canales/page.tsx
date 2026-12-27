@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getT, getLocale } from "@/lib/i18n/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { calendarDay, dayStart } from "@/lib/day";
 import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
@@ -33,23 +34,21 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   }
   const canManage = hasCapability(grants, storeId, CAPABILITIES.campaignsManage);
 
-  const todayStart = new Date();
-  todayStart.setUTCHours(0, 0, 0, 0);
-  const since30 = new Date(todayStart);
-  since30.setUTCDate(since30.getUTCDate() - 30);
-  const since7 = new Date(todayStart);
-  since7.setUTCDate(since7.getUTCDate() - 7);
+  const now = new Date();
+  const today = calendarDay(now);
+  const since30 = calendarDay(now, -30);
+  const since7 = calendarDay(now, -7);
 
   const [spend30, metrics30, recent, platformRevenue, latestOrder] = await Promise.all([
-    loadAdSpend(storeId, { gte: since30, lt: todayStart }),
-    loadPeriodMetrics(storeId, since30, todayStart),
+    loadAdSpend(storeId, { gte: since30, lt: today }),
+    loadPeriodMetrics(storeId, dayStart(since30), dayStart(today)),
     prisma.adSpendDaily.findMany({
       where: { storeId },
       orderBy: { date: "desc" },
       take: 30,
       select: { id: true, channel: true, date: true, spend: true, conversions: true, revenue: true, source: true },
     }),
-    prisma.adSpendDaily.groupBy({ by: ["channel"], where: { storeId, date: { gte: since30, lt: todayStart } }, _sum: { revenue: true, spend: true } }),
+    prisma.adSpendDaily.groupBy({ by: ["channel"], where: { storeId, date: { gte: since30, lt: today } }, _sum: { revenue: true, spend: true } }),
     prisma.order.findFirst({ where: { storeId }, orderBy: { placedAt: "desc" }, select: { currency: true } }),
   ]);
   const currency = latestOrder?.currency ?? "USD";

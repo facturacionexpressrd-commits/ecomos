@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { dayKey } from "@/lib/day";
 import { createClient } from "@/lib/supabase/server";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { AD_CHANNELS, parseSpendCsv, type AdChannel, type SpendImportRow } from "@/lib/finance/ad-spend";
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
   }
   if (!rows.length) return NextResponse.json({ error: "No se encontró ninguna fila válida (fecha y gasto)", bad }, { status: 400 });
   if (rows.length > MAX_ROWS) return NextResponse.json({ error: `Máximo ${MAX_ROWS} días por carga` }, { status: 400 });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayKey(new Date());
   if (rows.some((r) => r.date > today)) return NextResponse.json({ error: "Hay fechas en el futuro" }, { status: 400 });
 
   await prisma.$transaction([

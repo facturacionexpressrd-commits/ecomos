@@ -68,7 +68,7 @@ describe("buildEvidence", () => {
         lines: [{ title: "Hoodie", quantity: 1 }],
         transactions: [{ kind: "SALE", status: "SUCCESS", gateway: "shopify_payments", amount: 80, processedAt: null }],
         refunds: [],
-        shipments: [{ carrier: "UPS", trackingNumber: "1Z9", deliveredAt: new Date("2026-12-05T00:00:00Z") }],
+        shipments: [{ carrier: "UPS", trackingNumber: "1Z9", deliveredAt: new Date("2026-12-05T15:00:00Z") }],
       },
       makeT("en"),
     );

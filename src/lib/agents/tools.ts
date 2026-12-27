@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { dayKey } from "@/lib/day";
 import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { OpportunityScorer } from "@/lib/research/scoring";
 import { ACTIVE_META } from "@/lib/meta/status";
@@ -460,7 +461,7 @@ const listarOrdenes: AgentTool = {
           total: num(order.totalPrice),
           moneda: order.currency,
           estadoFinanciero: order.financialStatus,
-          fecha: order.placedAt.toISOString().slice(0, 10),
+          fecha: dayKey(order.placedAt),
         })),
         nota: "Sin datos del cliente por diseño. El total de Shopify ya viene neto de reembolsos.",
       },

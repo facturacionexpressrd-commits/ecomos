@@ -2,6 +2,7 @@
 // llamador ya verificó el acceso (página) o es el trabajo nocturno (servidor).
 
 import { prisma } from "@/lib/db";
+import { calendarDay, dayStart } from "@/lib/day";
 import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { buildPeriodPnl } from "@/lib/finance/period-pnl";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
@@ -16,28 +17,25 @@ const toNum = (d: { toNumber: () => number } | null | undefined) => (d ? d.toNum
 const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
 export async function buildBrief(storeId: string, now: Date, t: T = makeT("es")): Promise<Brief> {
-  // "Ayer" en UTC, la misma convención que las filas diarias de DailyFinancialMetric.
-  const todayStart = new Date(now);
-  todayStart.setUTCHours(0, 0, 0, 0);
-  const dayStart = new Date(todayStart);
-  dayStart.setUTCDate(dayStart.getUTCDate() - 1);
-  const weekStart = new Date(todayStart);
-  weekStart.setUTCDate(weekStart.getUTCDate() - 7);
+  // "Ayer" en hora de RD, la misma convención que las filas diarias de DailyFinancialMetric.
+  const today = calendarDay(now);
+  const yesterday = calendarDay(now, -1);
+  const weekAgo = calendarDay(now, -7);
   const last24h = new Date(now);
   last24h.setUTCHours(last24h.getUTCHours() - 24);
 
   const [store, orders, lines, metrics, spend, pending, pendingCount, audit, openExceptions, latestOrder] = await Promise.all([
     prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true } }),
     prisma.order.findMany({
-      where: { storeId, placedAt: { gte: dayStart, lt: todayStart } },
+      where: { storeId, placedAt: { gte: dayStart(yesterday), lt: dayStart(today) } },
       select: { currency: true },
     }),
     prisma.orderLineItem.findMany({
-      where: { storeId, order: { placedAt: { gte: dayStart, lt: todayStart } } },
+      where: { storeId, order: { placedAt: { gte: dayStart(yesterday), lt: dayStart(today) } } },
       select: { quantity: true, netAmount: true, variant: { select: { product: { select: { id: true, title: true } } } } },
     }),
-    loadPeriodMetrics(storeId, weekStart, todayStart),
-    loadAdSpend(storeId, { gte: weekStart, lt: todayStart }),
+    loadPeriodMetrics(storeId, dayStart(weekAgo), dayStart(today)),
+    loadAdSpend(storeId, { gte: weekAgo, lt: today }),
     prisma.approvalAction.findMany({
       where: { storeId, status: "pending" },
       orderBy: { createdAt: "desc" },
@@ -98,7 +96,7 @@ export async function buildBrief(storeId: string, now: Date, t: T = makeT("es"))
 
   return {
     storeName: store.name,
-    day: dayStart.toISOString().slice(0, 10),
+    day: yesterday.toISOString().slice(0, 10),
     currency,
     yesterday: {
       orders: orders.length,

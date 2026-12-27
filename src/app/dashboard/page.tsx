@@ -14,6 +14,7 @@ import { NextActions, type NextAction } from "@/components/orchestrator/NextActi
 import { AgentTerminal, type AgentRunLine } from "@/components/orchestrator/AgentTerminal";
 import { getT, getLocale } from "@/lib/i18n/server";
 import { describeActivity } from "@/lib/activity";
+import { calendarDay, dayStart } from "@/lib/day";
 import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { buildPeriodPnl } from "@/lib/finance/period-pnl";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
@@ -66,11 +67,9 @@ export default async function OrchestratorPage({
     );
   }
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
   // Ventana de 7 días contando hoy, igual que /dashboard/finanzas.
-  const since7 = new Date(today);
-  since7.setDate(since7.getDate() - 6);
+  const today = calendarDay(new Date());
+  const since7 = calendarDay(new Date(), -6);
 
   const [
     store,
@@ -90,10 +89,10 @@ export default async function OrchestratorPage({
       where: { id: storeId },
       include: { organization: { select: { subscriptionStatus: true } } },
     }),
-    loadPeriodMetrics(storeId, since7),
+    loadPeriodMetrics(storeId, dayStart(since7)),
     loadAdSpend(storeId, { gte: since7 }),
     prisma.orderLineItem.findMany({
-      where: { storeId, order: { placedAt: { gte: since7 } } },
+      where: { storeId, order: { placedAt: { gte: dayStart(since7) } } },
       select: {
         quantity: true,
         netAmount: true,
@@ -216,7 +215,7 @@ export default async function OrchestratorPage({
         </div>
         <DailyPnL
           storeName={store.name}
-          date={recentMetrics.at(-1)?.date ?? new Date()}
+          date={recentMetrics.at(-1)?.date ?? today}
           periodLabel={t("home.period")}
           revenue={revenue}
           costs={costs}

@@ -1,5 +1,10 @@
 # Progress
 
+2026-12-26 — The business day now runs midnight to midnight Dominican time everywhere (`src/lib/day.ts`: `dayKey`,
+`calendarDay`, `dayStart`); it used to close at 00:00 UTC (8 PM), so evening sales counted on the next day. Day columns
+(`DailyFinancialMetric`, `MetaSpendDaily`, `AdSpendDaily`) are calendar days; order times are instants. The nightly close
+also rewrites existing rows of the last 15 days so a moved sale is never counted twice. No schema change.
+
 2026-12-26 — Customer email is live on `mail.premothemovie.com` (Resend; `EMAIL_FROM`, `SUPPORT_INBOUND_DOMAIN`,
 `RESEND_WEBHOOK_SECRET` set in Vercel Prod). Support replies show the store's name as sender (`withSenderName` in
 `src/lib/email.ts`), drafts are signed in the customer's language, and an email answer to a contact-page message
