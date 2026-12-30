@@ -45,6 +45,12 @@ Support autonomous agent orchestration for Meta Ads campaign management in EcomO
 - Open (owner): Shopify rejected an app client secret on 2026-12-25 (fix in Vercel); connect Meta; Resend domain; costs for
   13 variants; import reviews. 4 high npm alerts need Prisma 8.
 
+## Update 2026-12-30 (agents)
+- Branch `feat/agentes-completos`: see PROGRESS. Owner's order: every agent working first, external accounts after.
+- Still partial: Pricing (needs Shopify `write_products` and an executor), Social (no publishing), Email (no campaign
+  sending: needs marketing consent from Shopify and an unsubscribe list), UGC (script only).
+- Still "soon": TikTok Ads and Google Ads (developer accounts), A/B Testing, P3 and Kreipt (no definition in the repo).
+
 ## Current State (verified 2026-10-01)
 - Deployed: https://ecomos-omega.vercel.app, `/api/health` → 200
 - Agent Dashboard: `/components/agents/agents-dashboard.tsx` ready (awaiting Runable webhook integration)

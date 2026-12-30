@@ -60,6 +60,12 @@ ${i.reviews.map((r) => `- ${r}`).join("\n") || "sin reseñas"}
 const norm = (s: string) => s.toLowerCase().replace(/[“”"«»]/g, "").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
 const numbers = (s: string) => (s.match(/\d[\d.,]*/g) ?? []).map((n) => Number(n.replace(/,/g, "").replace(/\.$/, "")));
 
+/** true si cada número de `text` aparece también en `source`. Lo usan todos los agentes que redactan. */
+export function numbersBacked(text: string, source: string): boolean {
+  const known = new Set(numbers(source));
+  return numbers(text).every((n) => known.has(n));
+}
+
 /** Lee y revisa la respuesta. null si no hay JSON, falta un campo o trae un número sin respaldo. */
 export function parsePositioning(text: string, input: PositioningInput): Positioning | null {
   const start = text.indexOf("{");
@@ -73,8 +79,7 @@ export function parsePositioning(text: string, input: PositioningInput): Positio
   }
 
   const source = material(input);
-  const known = new Set(numbers(source));
-  const backed = (s: string) => numbers(s).every((n) => known.has(n));
+  const backed = (s: string) => numbersBacked(s, source);
   const field = (k: string) => (typeof o[k] === "string" ? (o[k] as string).trim().slice(0, 500) : "");
   const list = (k: string) =>
     (Array.isArray(o[k]) ? (o[k] as unknown[]) : []).filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim().slice(0, 300));

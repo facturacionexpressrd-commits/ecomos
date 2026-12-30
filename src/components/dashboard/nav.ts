@@ -33,6 +33,8 @@ import {
   Undo2,
   Truck,
   Target,
+  Flame,
+  PenLine,
   type LucideIcon,
 } from "lucide-react";
 import type { MessageKey } from "@/lib/i18n";
@@ -56,8 +58,10 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/dashboard/posicionamiento", labelKey: "nav.positioning", icon: Target, tone: "sky" },
   { href: "/dashboard/demanda", labelKey: "nav.demand", icon: TrendingUp, tone: "sky" },
   { href: "/dashboard/research", labelKey: "nav.research", icon: Telescope, tone: "sky" },
+  { href: "/dashboard/tendencias", labelKey: "nav.trends", icon: Flame, tone: "sky" },
   { href: "/dashboard/competitors", labelKey: "nav.competitors", icon: Radar, tone: "sky" },
   { href: "/dashboard/estudio-creativo", labelKey: "nav.creativeStudio", icon: Clapperboard, tone: "amber" },
+  { href: "/dashboard/contenido", labelKey: "nav.content", icon: PenLine, tone: "amber" },
   { href: "/dashboard/meta/campaigns", labelKey: "nav.campaigns", icon: Megaphone, tone: "amber" },
   { href: "/dashboard/canales", labelKey: "nav.adChannels", icon: ChartColumnIncreasing, tone: "amber" },
   { href: "/dashboard/conversion", labelKey: "nav.conversion", icon: Gauge, tone: "amber" },
