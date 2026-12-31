@@ -69,9 +69,13 @@ export async function POST(req: NextRequest) {
       data: { organizationId: store.organizationId, userId: auth.user.id, storeId, action: DRAFT_AUDIT_ACTION, metadata: base },
       select: { id: true },
     });
-    const draft = parseDraft(kind, await callClaude(buildDraftPrompt(kind, material, REPLY_LANGUAGE[await getLocale()])), material);
-    if (!draft) return NextResponse.json({ error: t("pos.rejected") }, { status: 502 });
-    await prisma.auditLog.update({ where: { id: row.id }, data: { metadata: { ...base, result: draft.result } } });
+    const parsed = parseDraft(kind, await callClaude(buildDraftPrompt(kind, material, REPLY_LANGUAGE[await getLocale()])), material);
+    if ("rejected" in parsed) {
+      // El motivo queda guardado: sin él, un rechazo repetido no se puede diagnosticar.
+      await prisma.auditLog.update({ where: { id: row.id }, data: { metadata: { ...base, rejected: parsed.rejected } } });
+      return NextResponse.json({ error: t(parsed.rejected === "unbacked" ? "pos.rejected" : "content.fail") }, { status: 502 });
+    }
+    await prisma.auditLog.update({ where: { id: row.id }, data: { metadata: { ...base, result: parsed.draft.result } } });
     return NextResponse.json({ ok: true });
   } catch (err) {
     await reportError(err, { where: "ai.drafts", storeId });
