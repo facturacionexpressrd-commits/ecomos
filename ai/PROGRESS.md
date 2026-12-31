@@ -6,7 +6,8 @@
   the search. Max 3 searches per run, 10 runs per day per store; Anthropic bills web searches on top of tokens. Web search
   must be allowed in the Anthropic Console.
 - Social, Email and UGC drafts (`src/lib/content/drafts.ts`, `POST /api/ai/drafts`, `/dashboard/contenido`). Copy only:
-  nothing is posted or sent. A number that is not on the product page rejects the draft.
+  nothing is posted or sent. A number that is not on the product page rejects the draft (camera
+  directions in a video script are exempt); the reason is saved as `rejected` in the `AuditLog` row.
 - Ad Creative: PNG ads from the product photo and a saved idea (`GET /api/creative/image`, `next/og`, no paid service).
 - Supplier Scoring (`src/lib/suppliers/scoring.ts`) and Cash Flow (`src/lib/finance/cash-flow.ts`, balance typed by hand).
 - Drafts, scans and cash balances live in `AuditLog` (`draft.requested`, `scan.requested`, `cash.updated`).
