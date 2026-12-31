@@ -67,3 +67,17 @@ export async function positioningQuotaExceeded(storeId: string) {
   const [lastMinute, lastDay] = await Promise.all([count(60_000), count(86_400_000)]);
   return exceeded({ lastMinute, lastDay }, POSITIONING_LIMITS);
 }
+
+/** Una fila por intento: guarda el resultado y sirve de contador, igual que posicionamiento. */
+export const DRAFT_AUDIT_ACTION = "draft.requested";
+export const DRAFT_LIMITS: Limits = { perMinute: 5, perDay: 50 };
+/** Cada escaneo hace varias búsquedas web, que Anthropic cobra aparte de los tokens: tope más bajo. */
+export const SCAN_AUDIT_ACTION = "scan.requested";
+export const SCAN_LIMITS: Limits = { perMinute: 2, perDay: 10 };
+
+export async function auditQuotaExceeded(action: string, limits: Limits, storeId: string) {
+  const now = Date.now();
+  const count = (ms: number) => prisma.auditLog.count({ where: { storeId, action, createdAt: { gte: new Date(now - ms) } } });
+  const [lastMinute, lastDay] = await Promise.all([count(60_000), count(86_400_000)]);
+  return exceeded({ lastMinute, lastDay }, limits);
+}

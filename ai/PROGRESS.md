@@ -1,5 +1,16 @@
 # Progress
 
+2026-12-30 — Agents that were missing or partial (`feat/agentes-completos`), no schema change:
+- Trend + Competitor agents: on-request web search through Claude (`askClaudeWeb` in `src/lib/ai/ask.ts`, `src/lib/scan/`,
+  `POST /api/ai/scan`, `/dashboard/tendencias` and each competitor's card). A finding is kept only if its URL came back from
+  the search. Max 3 searches per run, 10 runs per day per store; Anthropic bills web searches on top of tokens. Web search
+  must be allowed in the Anthropic Console.
+- Social, Email and UGC drafts (`src/lib/content/drafts.ts`, `POST /api/ai/drafts`, `/dashboard/contenido`). Copy only:
+  nothing is posted or sent. A number that is not on the product page rejects the draft.
+- Ad Creative: PNG ads from the product photo and a saved idea (`GET /api/creative/image`, `next/og`, no paid service).
+- Supplier Scoring (`src/lib/suppliers/scoring.ts`) and Cash Flow (`src/lib/finance/cash-flow.ts`, balance typed by hand).
+- Drafts, scans and cash balances live in `AuditLog` (`draft.requested`, `scan.requested`, `cash.updated`).
+
 2026-12-26 — The business day now runs midnight to midnight Dominican time everywhere (`src/lib/day.ts`: `dayKey`,
 `calendarDay`, `dayStart`); it used to close at 00:00 UTC (8 PM), so evening sales counted on the next day. Day columns
 (`DailyFinancialMetric`, `MetaSpendDaily`, `AdSpendDaily`) are calendar days; order times are instants. The nightly close

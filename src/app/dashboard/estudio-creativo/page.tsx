@@ -8,6 +8,7 @@ import { PageHeader, EmptyState } from "@/components/dashboard/ui/PageHeader";
 import { LiveTicker } from "@/components/orchestrator/LiveTicker";
 import { ApprovalQueue, type PendingApproval } from "@/components/orchestrator/ApprovalQueue";
 import { CreativeGenerator } from "@/components/creative/CreativeGenerator";
+import { AD_FORMATS, photoUrl, type AdFormat } from "@/lib/content/ad-image";
 import { SubmitIdeaButton } from "@/components/creative/SubmitIdeaButton";
 
 // Estudio Creativo con datos reales: las ideas (CreativeIdea) que escribe Claude por producto con
@@ -78,7 +79,7 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
         videoConceptText: true,
         targetAudience: true,
         emotionalApeals: true,
-        product: { select: { title: true } },
+        product: { select: { title: true, raw: true } },
       },
     }),
     prisma.approvalAction.findMany({
@@ -183,6 +184,15 @@ export default async function CreativeStudioPage({ searchParams }: { searchParam
                       <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">{t("studio.image")}</p>
                       <p className="mt-1 text-xs text-neutral-700">{idea.imageConceptText}</p>
                     </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+                    <span className="text-neutral-500">{t(photoUrl(idea.product.raw) ? "studio.download" : "studio.noPhoto")}</span>
+                    {photoUrl(idea.product.raw) &&
+                      (Object.keys(AD_FORMATS) as AdFormat[]).map((f) => (
+                        <a key={f} href={`/api/creative/image?storeId=${storeId}&ideaId=${idea.id}&format=${f}`} target="_blank" rel="noopener" className="font-medium text-neutral-900 underline">
+                          {t(`studio.format.${f}`)}
+                        </a>
+                      ))}
                   </div>
                   <footer className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px]">
                     {idea.targetAudience && (

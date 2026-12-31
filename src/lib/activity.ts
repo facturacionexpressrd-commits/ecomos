@@ -122,6 +122,18 @@ export function describeActivity(row: { action: string; metadata: unknown; userI
     }
     case "positioning.requested":
       return { agent: "Positioning Agent", module: "Producto", text: t("act.positioning", { title: str(m, "productTitle") ?? "—" }), status: who };
+    case "draft.requested": {
+      const agent = m.kind === "email" ? "Email Agent" : m.kind === "ugc" ? "UGC Agent" : "Social Agent";
+      return { agent, module: "Marketing", text: t("act.draft", { title: str(m, "productTitle") ?? "—" }), status: who };
+    }
+    case "scan.requested": {
+      const name = str(m, "competitor");
+      return name
+        ? { agent: "Competitor Agent", module: "Inteligencia", text: t("act.scanCompetitor", { name }), status: who }
+        : { agent: "Trend Agent", module: "Inteligencia", text: t("act.scanTrends"), status: who };
+    }
+    case "cash.updated":
+      return { agent: "Cash Flow Agent", module: "Inteligencia", text: t("act.cash"), status: who };
     case "voice.analyzed":
       return { agent: "Voice of Customer Agent", module: "Marketing", text: t("act.voice"), status: who };
     case "whatsapp.connected":

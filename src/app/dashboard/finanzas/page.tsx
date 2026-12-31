@@ -14,6 +14,8 @@ import { loadPeriodMetrics } from "@/lib/finance/order-days";
 import { loadAdSpend } from "@/lib/finance/load-ad-spend";
 import { spendByChannel, CHANNEL_LABEL } from "@/lib/finance/ad-spend";
 import { projectNext } from "@/lib/finance/projection";
+import { CashForm } from "@/components/orchestrator/CashForm";
+import { CASH_AUDIT_ACTION, projectCash, readCash, STALE_AFTER_DAYS } from "@/lib/finance/cash-flow";
 import { SpendCapForm } from "@/components/orchestrator/SpendCapForm";
 
 // Finanzas: el brief de una página con datos reales de la tienda — qué vendió, qué costó, cuánto
@@ -61,7 +63,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const today = calendarDay(now);
   const since14 = calendarDay(now, -14);
 
-  const [store, metrics, spend, lines, latestOrder, pending, variantsMissingCost, metrics14, spend14] = await Promise.all([
+  const [store, metrics, spend, lines, latestOrder, pending, variantsMissingCost, metrics14, spend14, cashRow] = await Promise.all([
     prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true, dailyAdSpendCap: true } }),
     loadPeriodMetrics(storeId, dayStart(since)),
     loadAdSpend(storeId, { gte: since }),
@@ -83,6 +85,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     prisma.productVariant.count({ where: { storeId, cost: null } }),
     loadPeriodMetrics(storeId, dayStart(since14), dayStart(today)),
     loadAdSpend(storeId, { gte: since14, lt: today }),
+    prisma.auditLog.findFirst({ where: { storeId, action: CASH_AUDIT_ACTION }, orderBy: { createdAt: "desc" }, select: { metadata: true, createdAt: true } }),
   ]);
 
   const currency = latestOrder?.currency ?? "USD";
@@ -122,6 +125,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const projection = projectNext(
     pnl14.daily.map((d) => ({ revenue: d.revenue, net: d.net, adSpend: 0 })).concat([{ revenue: 0, net: 0, adSpend: pnl14.adSpend }])
   );
+
+  const cash = cashRow ? readCash(cashRow.metadata) : null;
+  const cashAgeDays = cashRow ? Math.floor((now.getTime() - cashRow.createdAt.getTime()) / 86_400_000) : 0;
+  // Con menos de 3 días de ventas el ritmo no dice nada: se muestra el saldo, sin proyección.
+  const cashFlow = cash && projection.activeDays >= 3 ? projectCash({ ...cash, avgDailyNet: projection.avgDailyNet }) : null;
 
   const nextActions: PendingApproval[] = pending
     .sort((a, b) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9))
@@ -289,6 +297,29 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
         <div className="flex flex-col gap-6">
           <ApprovalQueue title={t("fin.decide")} storeId={storeId} items={nextActions} canDecide={canDecide} />
+
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{t("cash.title")}</p>
+            <p className="mt-1 text-xs text-neutral-500">{t("cash.help")}</p>
+            {cash && !cashFlow && <p className="mt-3 text-xs text-neutral-600">{t("fin.fewDays", { days: projection.activeDays })}</p>}
+            {cashFlow && (
+              <>
+                <div className="mt-3 grid grid-cols-3 gap-3">
+                  {cashFlow.points.map((p) => (
+                    <div key={p.days} className="rounded-xl bg-neutral-50 p-3">
+                      <p className={`font-mono text-lg font-semibold ${p.cash < 0 ? "text-red-600" : "text-neutral-900"}`}>{fmt(p.cash)}</p>
+                      <p className="text-[11px] text-neutral-500">{t("cash.inDays", { days: p.days })}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className={`mt-3 text-xs ${cashFlow.runwayDays !== null && cashFlow.runwayDays <= 60 ? "font-semibold text-red-700" : "text-neutral-600"}`}>
+                  {cashFlow.runwayDays === null ? t("cash.noEnd") : t("cash.runway", { days: cashFlow.runwayDays })}
+                </p>
+              </>
+            )}
+            {cash && cashAgeDays > STALE_AFTER_DAYS && <p className="mt-2 text-xs text-amber-800">{t("cash.stale", { days: cashAgeDays })}</p>}
+            {canDecide && <CashForm key={cashRow?.createdAt.toISOString() ?? "new"} storeId={storeId} balance={cash?.balance ?? null} monthlyFixed={cash?.monthlyFixed ?? null} />}
+          </section>
 
           <SpendCapForm
             storeId={storeId}

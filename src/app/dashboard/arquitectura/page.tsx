@@ -3,8 +3,10 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { ACTIVE_META } from "@/lib/meta/status";
-import { agentStatus, type AgentName, type AgentStatus, type Need, type Signals } from "@/lib/architecture";
+import { agentStatus, PARTIAL_NOTES, type AgentName, type AgentStatus, type Need, type Signals } from "@/lib/architecture";
 import { PageHeader } from "@/components/dashboard/ui/PageHeader";
+import { CASH_AUDIT_ACTION } from "@/lib/finance/cash-flow";
+import { calendarDay } from "@/lib/day";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey, T } from "@/lib/i18n";
 import {
@@ -52,6 +54,8 @@ const NEED_LABEL: Record<Need, MessageKey> = {
   alertWebhook: "arch.need.alertWebhook",
   supportChannel: "arch.need.supportChannel",
   nightly: "arch.need.nightly",
+  supplierHistory: "arch.need.supplierHistory",
+  cashBalance: "arch.need.cashBalance",
 };
 
 const COMMAND: Module = {
@@ -88,8 +92,8 @@ const MARKET_RESEARCH: Module = {
   icon: SearchCheck,
   tone: "bg-sky-100 text-sky-700",
   agents: [
-    { name: "Trend Agent", integrations: ["TikTok", "YouTube"] },
-    { name: "Competitor Agent", integrations: ["Apify", "Meta Ad Library"] },
+    { name: "Trend Agent", integrations: ["Claude", "Web"] },
+    { name: "Competitor Agent", integrations: ["Claude", "Web", "Meta Ad Library"] },
   ],
 };
 
@@ -113,7 +117,7 @@ const SUPPLY: Module = {
   tone: "bg-violet-100 text-violet-700",
   agents: [
     { name: "Supplier Finder", integrations: ["CJ", "AliExpress"] },
-    { name: "Supplier Scoring", integrations: ["Claude", "CJ"] },
+    { name: "Supplier Scoring", integrations: ["Postgres"] },
     { name: "QC Agent", integrations: ["Shopify", "Postgres"] },
     { name: "Negotiation Agent", integrations: ["Postgres"] },
     { name: "Inventory Agent", integrations: ["Shopify", "CJ"] },
@@ -128,8 +132,8 @@ const CREATIVE: Module = {
   agents: [
     { name: "Creative Strategist", integrations: ["Claude"] },
     { name: "Hook Agent", integrations: ["Claude"] },
-    { name: "UGC Agent", integrations: ["ElevenLabs", "Runway"] },
-    { name: "Ad Creative Agent", integrations: ["Fal.ai", "Canva"] },
+    { name: "UGC Agent", integrations: ["Claude"] },
+    { name: "Ad Creative Agent", integrations: ["Claude", "Shopify"] },
   ],
 };
 
@@ -142,8 +146,8 @@ const MARKETING: Module = {
     { name: "Meta Ads Agent", integrations: ["Meta Marketing"] },
     { name: "TikTok Ads Agent", integrations: ["TikTok Ads"] },
     { name: "Google Ads Agent", integrations: ["Google Ads"] },
-    { name: "Social Agent", integrations: ["Buffer", "Instagram"] },
-    { name: "Email Agent", integrations: ["Resend"] },
+    { name: "Social Agent", integrations: ["Claude"] },
+    { name: "Email Agent", integrations: ["Claude", "Resend"] },
     { name: "SEO Agent", integrations: ["Shopify", "Postgres"] },
   ],
 };
@@ -194,7 +198,7 @@ const FINANCE: Module = {
   agents: [
     { name: "Finance Agent", integrations: ["Stripe", "Shopify"] },
     { name: "P&L Agent", integrations: ["Postgres"] },
-    { name: "Cash Flow Agent", integrations: ["Plaid", "Stripe"] },
+    { name: "Cash Flow Agent", integrations: ["Shopify", "Postgres"] },
     { name: "Kreipt Agent", integrations: ["Claude"] },
   ],
 };
@@ -227,12 +231,14 @@ async function loadSignals(storeId: string): Promise<Signals> {
   });
   const since = new Date();
   since.setUTCHours(since.getUTCHours() - 26);
-  const [withToken, meta, cj, whatsapp, nightly] = await Promise.all([
+  const [withToken, meta, cj, whatsapp, nightly, supplierHistory, cash] = await Promise.all([
     prisma.store.count({ where: { id: storeId, accessTokenEncrypted: { not: null } } }),
     prisma.metaAccount.count({ where: { storeId, ...ACTIVE_META } }),
     prisma.supplierConnection.count({ where: { organizationId: store.organizationId, supplier: "cj" } }),
     prisma.whatsAppChannel.count({ where: { storeId } }),
     prisma.auditLog.count({ where: { storeId, action: "nightly.completed", createdAt: { gte: since } } }),
+    prisma.purchaseOrder.count({ where: { storeId, status: { not: "cancelled" }, OR: [{ status: "received" }, { expectedAt: { lt: calendarDay(new Date()) } }] } }),
+    prisma.auditLog.count({ where: { storeId, action: CASH_AUDIT_ACTION } }),
   ]);
   return {
     shopify: store.status === "connected" && withToken > 0,
@@ -242,6 +248,8 @@ async function loadSignals(storeId: string): Promise<Signals> {
     alertWebhook: !!process.env.ALERT_WEBHOOK_URL,
     supportChannel: whatsapp > 0 || (!!process.env.SUPPORT_INBOUND_DOMAIN && !!process.env.RESEND_WEBHOOK_SECRET),
     nightly: nightly > 0,
+    supplierHistory: supplierHistory > 0,
+    cashBalance: cash > 0,
   };
 }
 
@@ -261,6 +269,7 @@ const INTERRUPTS = [
 function AgentCard({ a, t, signals }: { a: Agent; t: T; signals: Signals }) {
   const { status, needs } = agentStatus(a.name, signals);
   const s = STATUS_META[status];
+  const note = status === "partial" ? PARTIAL_NOTES[a.name] : undefined;
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-neutral-100 bg-neutral-50 p-2.5">
       <div className="flex items-center justify-between gap-2">
@@ -279,6 +288,7 @@ function AgentCard({ a, t, signals }: { a: Agent; t: T; signals: Signals }) {
           </span>
         ))}
       </div>
+      {note && <p className="text-[10px] text-sky-700">{t(note)}</p>}
       {needs.length > 0 && (
         <p className="text-[10px] text-amber-700">
           {t("arch.needs", { what: needs.map((n) => t(NEED_LABEL[n])).join(", ") })}

@@ -1,10 +1,14 @@
 import { redirect } from "next/navigation";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/db";
 import { loadStoreAccessGrants, hasCapability, CAPABILITIES } from "@/lib/auth/capabilities";
 import { PageHeader } from "@/components/dashboard/ui/PageHeader";
 import { AddCompetitorForm, AddAdForm, RowAction, ClassifyButton } from "@/components/competitors/CompetitorForms";
+import { RunAgentButton } from "@/components/shared/RunAgentButton";
+import { Findings } from "@/components/shared/Findings";
+import { SCAN_AUDIT_ACTION } from "@/lib/limits";
+import { readSavedScan, type Finding } from "@/lib/scan/scan";
 import { daysRunning, googleTransparencyUrl, hostOf, metaAdLibraryUrl, TIKTOK_TOP_ADS_URL } from "@/lib/competitors/links";
 
 // Competidores con datos reales: la tienda registra a quién sigue, abre sus anuncios en las
@@ -28,7 +32,7 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
   const canManage = hasCapability(grants, storeId, CAPABILITIES.campaignsManage);
   const canAi = hasCapability(grants, storeId, CAPABILITIES.aiGenerate);
 
-  const [competitors, angleGroups, unclassified] = await Promise.all([
+  const [competitors, angleGroups, unclassified, scanRows] = await Promise.all([
     prisma.competitor.findMany({
       where: { storeId },
       orderBy: { createdAt: "asc" },
@@ -42,7 +46,20 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
     }),
     prisma.competitorAd.groupBy({ by: ["angle"], where: { storeId, angle: { not: null }, stillRunning: true }, _count: { _all: true } }),
     prisma.competitorAd.count({ where: { storeId, angle: null } }),
+    prisma.auditLog.findMany({
+      where: { storeId, action: SCAN_AUDIT_ACTION, metadata: { path: ["kind"], equals: "competitor" } },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: { metadata: true, createdAt: true },
+    }),
   ]);
+  // El escaneo más reciente de cada competidor que sí terminó.
+  const scans = new Map<string, { findings: Finding[]; at: Date }>();
+  for (const row of scanRows) {
+    const s = readSavedScan(row.metadata);
+    if (s?.target.kind === "competitor" && !scans.has(s.target.competitorId)) scans.set(s.target.competitorId, { findings: s.findings, at: row.createdAt });
+  }
+  const day = new Intl.DateTimeFormat((await getLocale()) === "en" ? "en-US" : "es-DO", { timeZone: "America/Santo_Domingo", dateStyle: "medium" });
   const now = new Date();
   const longest = competitors
     .flatMap((c) => c.ads.filter((a) => a.stillRunning).map((a) => ({ ...a, competitor: c.name, days: daysRunning(a.firstSeen, now) })))
@@ -109,6 +126,7 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
 
       {competitors.map((c) => {
         const domain = hostOf(c.website);
+        const scan = scans.get(c.id);
         return (
           <div key={c.id} className="rounded-xl border border-neutral-200 bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -123,6 +141,18 @@ export default async function CompetitorsPage({ searchParams }: { searchParams: 
               </div>
               {canManage && <RowAction url="/api/competitors" method="DELETE" payload={{ storeId, id: c.id }} label={t("comp.remove")} confirmLabel={t("comp.removeConfirm")} />}
             </div>
+
+            {canAi && (
+              <div className="mt-3">
+                <RunAgentButton url="/api/ai/scan" payload={{ storeId, competitorId: c.id }} label={t("scan.competitor")} busyLabel={t("scan.working")} failText={t("scan.fail")} />
+              </div>
+            )}
+            {scan && (
+              <details className="mt-3" open>
+                <summary className="cursor-pointer text-sm text-neutral-700">{t("scan.date", { date: day.format(scan.at) })}</summary>
+                <Findings items={scan.findings} t={t} />
+              </details>
+            )}
 
             {c.ads.length > 0 && (
               <ul className="mt-3 divide-y divide-neutral-100">
